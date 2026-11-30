@@ -113,6 +113,7 @@ public class StoneReplacer extends ContextFeature<NoFeatureConfig> {
 			geology.legacy.replaceStoneInChunk(world, chunk, terrain);
 		} else {
 			geology.sky.replaceStoneInChunk(world, chunk, terrain);
+			NaturalFormations.apply(world, chunk, terrain);
 		}
 		return true;
 	}
@@ -129,7 +130,11 @@ public class StoneReplacer extends ContextFeature<NoFeatureConfig> {
 				return true;
 			}
 		}
-		return false;
+		// Datapack loading copies configured features, so registry identity alone is not enough.
+		return feature.get().getFeatures().anyMatch(child -> child.config() instanceof net.minecraft.world.gen.feature.OreFeatureConfig
+				&& (child.feature() == net.minecraft.world.gen.feature.Feature.ORE
+						|| child.feature() == net.minecraft.world.gen.feature.Feature.NO_SURFACE_ORE)
+				&& NativeStonePatchContext.isStonePatch(((net.minecraft.world.gen.feature.OreFeatureConfig) child.config()).state.getBlock()));
 	}
 
 	private CachedGeology geology(net.minecraft.util.RegistryKey<World> dimension, long seed,

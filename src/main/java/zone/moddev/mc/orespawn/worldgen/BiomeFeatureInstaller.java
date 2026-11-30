@@ -53,6 +53,9 @@ final class BiomeFeatureInstaller {
 		BiomeGenerationSettings original = biome.getGenerationSettings();
 		List<List<Supplier<ConfiguredFeature<?, ?>>>> features = copyFeatures(original);
 		boolean changed = false;
+        for (List<Supplier<ConfiguredFeature<?, ?>>> step : features)
+            changed |= VanillaSpringCompatibility.rewriteFeatureList(step, true, true);
+        changed |= AquiferMaterialSubstitution.addTo(step(features, GenerationStage.Decoration.RAW_GENERATION));
 
 		List<Supplier<ConfiguredFeature<?, ?>>> underground =
 				step(features, GenerationStage.Decoration.UNDERGROUND_ORES);

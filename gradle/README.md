@@ -9,6 +9,8 @@ they verify. The root applies these scripts in dependency order.
 | `verification/support.gradle` | Shared Java launcher and runtime-log checks. |
 | `verification/client-and-benchmark.gradle` | Isolated development client and world-generation probes. |
 | `verification/ore-sources.gradle` | Test-only future MMD provider mods and missing/restored provider checks. |
+| `verification/admin-tools.gradle` | Guarded admin jobs, surveys, recovery and restart checks. |
+| `verification/parity.gradle` | Native formation/fluid/retrogen and matched generation fixtures. |
 | `verification/native-ores.gradle` | Real Nether ore and tag-only fluid checks, reloads and depth edits. |
 | `verification/packaged-forge.gradle` | Finished-jar checks in disposable official Forge installs. |
 | `verification/performance.gradle` | Matched world-generation timings and completed-world hash comparisons. |

@@ -1,6 +1,9 @@
 package zone.moddev.mc.orespawn.worldgen;
 
 import java.util.Collections;
+import java.util.List;
+import java.util.ArrayList;
+import net.minecraft.world.gen.feature.*;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Set;
@@ -56,4 +59,83 @@ final class VanillaSpringCompatibility {
 		// LiquidsConfig.CODEC casts this field to ImmutableSet in 1.16.5.
 		return merged.build();
 	}
+    static boolean rewriteFeatureList(List<java.util.function.Supplier<ConfiguredFeature<?, ?>>> features) {
+        return rewriteFeatureList(features, true, false);
+    }
+
+    static boolean rewriteFeatureList(List<java.util.function.Supplier<ConfiguredFeature<?, ?>>> features,
+            boolean lakes, boolean aquifers) {
+        boolean changed = false;
+        for (int i = 0; i < features.size(); i++) {
+            java.util.function.Supplier<ConfiguredFeature<?, ?>> original = features.get(i);
+            java.util.function.Supplier<ConfiguredFeature<?, ?>> value = rewrite(original, lakes, aquifers);
+            if (value != original) { features.set(i, value); changed = true; }
+        }
+        return changed;
+    }
+
+    private static java.util.function.Supplier<ConfiguredFeature<?, ?>> rewrite(
+            java.util.function.Supplier<ConfiguredFeature<?, ?>> source, boolean lakes, boolean aquifers) {
+        ConfiguredFeature<?, ?> original = source.get();
+        ConfiguredFeature<?, ?> result = rewrite(original, lakes, aquifers);
+        return result == original ? source : () -> result;
+    }
+
+    private static ConfiguredFeature<?, ?> rewrite(ConfiguredFeature<?, ?> root, boolean lakes, boolean aquifers) {
+        if (root == null || root.feature() == NativeAquaticCompatibility.FEATURE
+                || root.feature() == VanillaLakeCompatibility.FEATURE) return root;
+        ConfiguredFeature<?, ?> leaf = root;
+        // Keep the lake wrapper available when a saved profile later enables formations.
+        if (lakes && root.feature() == Feature.LAKE && root.config() instanceof BlockStateFeatureConfig)
+            leaf = VanillaLakeCompatibility.FEATURE.configured((BlockStateFeatureConfig) root.config());
+        if (aquifers && NativeAquaticCompatibility.accepts(root.feature())) {
+            ConfiguredFeature<?, ?> delegate = leaf;
+            return NativeAquaticCompatibility.FEATURE.configured(new NativeAquaticCompatibility.Config(() -> delegate));
+        }
+        if (leaf != root) return leaf;
+        Object config = root.config();
+        if (config instanceof DecoratedFeatureConfig) {
+            DecoratedFeatureConfig value = (DecoratedFeatureConfig) config;
+            java.util.function.Supplier<ConfiguredFeature<?, ?>> child = rewrite(value.feature, lakes, aquifers);
+            return child == value.feature ? root : configured(root.feature(), new DecoratedFeatureConfig(child, value.decorator));
+        }
+        if (config instanceof MultipleRandomFeatureConfig) {
+            MultipleRandomFeatureConfig value = (MultipleRandomFeatureConfig) config;
+            boolean changed = false;
+            List<ConfiguredRandomFeatureList> choices = new ArrayList<>();
+            for (ConfiguredRandomFeatureList choice : value.features) {
+                ConfiguredFeature<?, ?> original = choice.feature.get();
+                ConfiguredFeature<?, ?> child = rewrite(original, lakes, aquifers);
+                changed |= child != original;
+                choices.add(child == original ? choice : new ConfiguredRandomFeatureList(child, choice.chance));
+            }
+            ConfiguredFeature<?, ?> original = value.defaultFeature.get();
+            ConfiguredFeature<?, ?> fallback = rewrite(original, lakes, aquifers);
+            return !changed && fallback == original ? root
+                    : configured(root.feature(), new MultipleRandomFeatureConfig(choices, fallback));
+        }
+        if (config instanceof SingleRandomFeature) {
+            SingleRandomFeature value = (SingleRandomFeature) config;
+            boolean changed = false;
+            List<java.util.function.Supplier<ConfiguredFeature<?, ?>>> choices = new ArrayList<>();
+            for (java.util.function.Supplier<ConfiguredFeature<?, ?>> original : value.features) {
+                java.util.function.Supplier<ConfiguredFeature<?, ?>> child = rewrite(original, lakes, aquifers);
+                choices.add(child); changed |= child != original;
+            }
+            return changed ? configured(root.feature(), new SingleRandomFeature(choices)) : root;
+        }
+        if (config instanceof TwoFeatureChoiceConfig) {
+            TwoFeatureChoiceConfig value = (TwoFeatureChoiceConfig) config;
+            java.util.function.Supplier<ConfiguredFeature<?, ?>> yes = rewrite(value.featureTrue, lakes, aquifers);
+            java.util.function.Supplier<ConfiguredFeature<?, ?>> no = rewrite(value.featureFalse, lakes, aquifers);
+            return yes == value.featureTrue && no == value.featureFalse ? root
+                    : configured(root.feature(), new TwoFeatureChoiceConfig(yes, no));
+        }
+        return root;
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static ConfiguredFeature<?, ?> configured(Feature feature, IFeatureConfig config) {
+        return feature.configured(config);
+    }
 }

@@ -9,6 +9,15 @@ import org.junit.jupiter.api.Test;
 
 class TerrainBiomeLookupTest {
 	@Test
+	void managerUsesTheSharedNoiseSourceWithoutClientOnlyHelpersOrFuzzyZoom() {
+		AtomicReference<String> coordinates = new AtomicReference<>();
+		net.minecraft.world.biome.BiomeManager manager = new net.minecraft.world.biome.BiomeManager(
+				(x, y, z) -> { coordinates.set(x + "," + y + "," + z); return null; }, 42,
+				(seed, x, y, z, source) -> { throw new AssertionError("Fuzzy biome lookup"); });
+		assertNull(TerrainBiomeLookup.atBlock(manager, -1, 63, -32));
+		assertEquals("-1,15,-8", coordinates.get());
+	}
+	@Test
 	void geologyAndSamplerHeightsResolveThroughTheSameQuartBiome() {
 		AtomicReference<String> coordinates = new AtomicReference<>();
 		assertNull(TerrainBiomeLookup.atBlock((x, y, z) -> {
