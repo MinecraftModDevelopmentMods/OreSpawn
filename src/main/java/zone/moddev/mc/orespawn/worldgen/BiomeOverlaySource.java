@@ -51,6 +51,7 @@ final class BiomeOverlaySource extends BiomeProvider {
 	}
 
 	@Override
+	@net.minecraftforge.api.distmarker.OnlyIn(net.minecraftforge.api.distmarker.Dist.CLIENT)
 	public BiomeProvider withSeed(long value) {
 		return new BiomeOverlaySource(delegate.withSeed(value),
 				java.util.Arrays.asList(palettes), value);

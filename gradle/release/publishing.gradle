@@ -1,12 +1,15 @@
 import groovy.xml.XmlSlurper
 
-// Uploads are opt-in; ordinary builds only verify coordinates and credentials.
+// Publishing stays separate from assembling jars, so local verification never
+// needs credentials and cannot upload anything by accident.
+
 def shared = project.ext.oreSpawnBuild
 def expectedMavenGroup = shared.mavenGroup
 def expectedMavenArtifact = shared.mavenArtifact
+def releaseJar = shared.releaseJar
 def expectedReleaseFiles = shared.expectedReleaseFiles
 def preparedReleaseDir = shared.preparedReleaseDir
-def releaseJar = shared.releaseJar
+
 def mavenUploadUrl = providers.environmentVariable('MAVEN_UPLOAD_URL')
         .orElse('https://invalid.invalid/missing-maven-upload-url')
 def mavenUploadUsername = providers.environmentVariable('MAVEN_UPLOAD_USERNAME')
@@ -28,13 +31,13 @@ publishing {
                 artifact(tasks.named('javadocJar'))
             }
             pom {
-                name = 'MMD OreSpawn'
+                name = project.mod_name
                 description = project.mod_description
-                url = 'https://github.com/MinecraftModDevelopmentMods/OreSpawn'
+                url = project.mod_url
                 licenses {
                     license {
-                        name = 'GNU Lesser General Public License, Version 2.1'
-                        url = 'https://www.gnu.org/licenses/old-licenses/lgpl-2.1.txt'
+                        name = project.mod_license_name
+                        url = project.mod_license_url
                     }
                 }
             }
@@ -90,12 +93,4 @@ tasks.withType(PublishToMavenRepository).configureEach {
     dependsOn preparedReleaseDir.isPresent()
             ? tasks.named('verifyPreparedReleaseArtifacts')
             : tasks.named('verifyReleaseArtifacts')
-}
-
-eclipse {
-    classpath {
-        downloadSources = true
-        downloadJavadoc = true
-    }
-    synchronizationTasks 'isolateEclipseProductionRuns'
 }

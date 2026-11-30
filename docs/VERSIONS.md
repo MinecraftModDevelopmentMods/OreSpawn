@@ -51,10 +51,7 @@ Examples:
 
 | Minecraft | Loader | Target | Example full OreSpawn version |
 | --- | --- | ---: | --- |
-| 1.13.2 | Forge | `113021` | `4.1.0.113021` |
-| 1.14.4 | Forge | `114041` | `4.1.0.114041` |
-| 1.15.2 | Forge | `115021` | `4.1.0.115021` |
-| 1.16.5 | Forge | `116051` | `4.1.0.116051` |
+| 1.16.5 | Forge | `116051` | `4.1.7.116051` |
 | 1.20.6 | Forge | `120061` | `4.0.6.120061` |
 | 1.21.11 | Forge | `121111` | `4.0.6.121111` |
 | 26.1.2 | Forge | `2601021` | `4.0.6.2601021` |
@@ -167,6 +164,13 @@ The 1.16.5 line now advances to 4.1.0 for material-group ore policies,
 the loaded-mod directory, and exact new-terrain biome replacements. It keeps
 the `116051` target suffix, API major 1, and the target's existing registry
 identities while provider/global/world schemas advance to 5/8/7.
+
+Version 4.1.1 fixes a crash in the settings screens during development runs.
+The same fix is included in the Forge 1.14.4 and 1.15.2 releases.
+
+Version 4.1.7 brings the later saved-provider, retrogen, admin-tool and optional
+rock-formation fixes to this target without changing API major 1 or the ordinary
+5/8/7 provider/global/world schemas. Formation declarations opt into provider schema 6.
 
 This provides three useful guarantees:
 

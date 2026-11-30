@@ -20,10 +20,11 @@ import net.minecraft.client.gui.screen.MainMenuScreen;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.Widget;
 import net.minecraft.client.gui.widget.button.Button;
+import net.minecraft.client.resources.I18n;
+import net.minecraft.util.text.TextFormatting;
 import net.minecraft.util.datafix.codec.DatapackCodec;
 import net.minecraft.util.registry.DynamicRegistries;
 import net.minecraft.util.registry.Registry;
-import net.minecraft.util.text.TextFormatting;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.GameRules;
 import net.minecraft.world.GameType;
@@ -36,6 +37,7 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.event.TickEvent;
 import zone.moddev.mc.orespawn.worldgen.WorldGeologyProfile;
+import zone.moddev.mc.orespawn.worldgen.WorldGeologyProfileManager;
 
 /** Build-only client probe. It is compiled and packaged outside every release artifact. */
 @Mod(ClientProbeTestMod.MODID)
@@ -54,6 +56,8 @@ public final class ClientProbeTestMod {
 	private int editorFrames;
 	private boolean worldSettingsOpened;
 	private boolean longEditorRoundTrip;
+	private boolean vanillaOreSourcesVerified;
+	private final Set<String> vanillaOreLifecycleChecks = new HashSet<>();
 	private List<Widget> worldCreationButtons;
 	private Method hideWindow;
 
@@ -119,6 +123,8 @@ public final class ClientProbeTestMod {
 
 	private void handleClientTick() {
 		Minecraft minecraft = Minecraft.getInstance();
+		if (stateTicks % 200 == 0) System.out.println("CLIENT_PROBE state=" + state
+				+ " screen=" + (minecraft.screen == null ? "none" : minecraft.screen.getClass().getName()));
 		if (++stateTicks > 3600) fail(minecraft, "Timed out in client probe state " + state);
 		try {
 			if (hideWindow != null) {
@@ -148,7 +154,7 @@ public final class ClientProbeTestMod {
 					}
 					if (minecraft.screen instanceof CreateWorldScreen && worldSettingsButton != null) {
 						// Forge 36 invokes the target-native OreSpawn button callback directly.
-						((Button) worldSettingsButton).onPress();
+						((net.minecraft.client.gui.widget.button.Button) worldSettingsButton).onPress();
 						nextState(2);
 					}
 					break;
@@ -157,6 +163,22 @@ public final class ClientProbeTestMod {
 						worldSettingsOpened = true;
 						validateCaptions((OreSpawnWorldSettingsScreen) minecraft.screen);
 						validateLongEditorRoundTrip(minecraft, minecraft.screen);
+						validateVanillaOreLifecycle(minecraft, "before_world");
+						String localizedCaption = System.getProperty("clientprobe.recommendedCaption", "");
+						if (!localizedCaption.isEmpty()) {
+							String actual = I18n.get("button.orespawn.recommended");
+							if (!localizedCaption.equals(actual)) {
+								throw new IllegalStateException("Unexpected Recommended Defaults caption: " + actual);
+							}
+							Properties values = new Properties();
+							values.setProperty("recommended", actual);
+							try (FileOutputStream output = new FileOutputStream("client-locale-pass.properties")) {
+								values.store(output, "OreSpawn localized editor check");
+							}
+							minecraft.stop();
+							nextState(10);
+							break;
+						}
 						nextState(3);
 					}
 					break;
@@ -182,6 +204,8 @@ public final class ClientProbeTestMod {
 					break;
 				case 4:
 					if (isOreSpawnEditor(minecraft.screen) && editorFrames >= 2) {
+						if (minecraft.screen instanceof GeologyMaterialsScreen)
+							validateOreSourcesRoute(minecraft, minecraft.screen);
 						validateCaptions(minecraft.screen);
 						minecraft.screen.onClose();
 						nextState(3);
@@ -202,6 +226,7 @@ public final class ClientProbeTestMod {
 					break;
 				case 7:
 					if (minecraft.level == null && !minecraft.hasSingleplayerServer() && stateTicks >= 20) {
+						validateVanillaOreLifecycle(minecraft, "after_world");
 						minecraft.loadLevel(WORLD_DIRECTORY);
 						nextState(8);
 					}
@@ -215,6 +240,7 @@ public final class ClientProbeTestMod {
 					break;
 				case 9:
 					if (minecraft.level == null && !minecraft.hasSingleplayerServer()) {
+						validateVanillaOreLifecycle(minecraft, "after_reload");
 						writeMarker();
 						minecraft.stop();
 						nextState(10);
@@ -234,8 +260,8 @@ public final class ClientProbeTestMod {
 			Button button = (Button) widget;
 			String caption = TextFormatting.stripFormatting(button.getMessage().getString());
 			if (!attemptedButtons.add(caption)) continue;
-			String lower = caption.toLowerCase(java.util.Locale.ROOT);
-			if (lower.equals("done") || lower.equals("cancel") || lower.contains("recommended")) continue;
+			if (I18n.get("gui.done").equals(caption) || I18n.get("gui.cancel").equals(caption)
+					|| I18n.get("button.orespawn.recommended").equals(caption)) continue;
 			return button;
 		}
 		return null;
@@ -254,6 +280,132 @@ public final class ClientProbeTestMod {
 				throw new IllegalStateException("Invalid client caption: " + widget.getMessage());
 			}
 		}
+	}
+
+	private void validateOreSourcesRoute(Minecraft minecraft, Screen materials) {
+		Button ores = buttonWithCaption(materials,
+				net.minecraft.client.resources.I18n.get("tab.orespawn.ores"));
+		if (ores == null) throw new IllegalStateException("Missing ORES tab");
+		ores.onPress();
+		Button sources = buttonWithCaption(materials,
+				net.minecraft.client.resources.I18n.get("button.orespawn.ore_sources"));
+		if (sources == null) {
+			throw new IllegalStateException("Missing Ore Sources route from ORES");
+		}
+		sources.onPress();
+		if (!(minecraft.screen instanceof OreSourceListScreen)) {
+			throw new IllegalStateException("Ore Sources route did not open");
+		}
+		OreSourceListScreen opened = (OreSourceListScreen) minecraft.screen;
+		if (!vanillaOreSourcesVerified && Boolean.getBoolean("clientprobe.vanillaOreSources")) {
+			validateVanillaOreSources(opened);
+			vanillaOreSourcesVerified = true;
+		}
+		Button addGroup = buttonWithCaption(opened, "+");
+		if (addGroup == null) throw new IllegalStateException("Missing Add Group control");
+		addGroup.onPress();
+		int lists = 0;
+		for (Widget widget : opened.qualificationButtons()) {
+			if (widget instanceof CompactScrollList) lists++;
+		}
+		if (lists != 2) throw new IllegalStateException("Ore Sources must show both compact lists: " + lists);
+		opened.onClose();
+		if (minecraft.screen != materials) {
+			throw new IllegalStateException("Ore Sources did not return to ORES");
+		}
+	}
+
+	private static void validateVanillaOreSources(OreSourceListScreen screen) {
+		WorldGeologyProfile pending = WorldGeologyProfileManager.pendingNewWorldProfile();
+		if (pending.manageVanillaOres()) {
+			throw new IllegalStateException("The standalone Show All check must run with vanilla management off");
+		}
+		validateVanillaOreRows(screen);
+		GeologyEditorSession session = new GeologyEditorSession(pending);
+		JsonObject before = session.profile().rootCopy();
+		for (GeologyEditorSession.OreSourceGroup group : session.oreSourceGroups()) {
+			if (group.hasManagedPlacementSource() || !"keep_separate".equals(group.mode)) {
+				throw new IllegalStateException("Show All should not put OreSpawn in charge of vanilla generation");
+			}
+		}
+		if (!before.equals(session.profile().rootCopy())) {
+			throw new IllegalStateException("Listing vanilla ores must not change the profile");
+		}
+		System.out.println("VANILLA_ORE_SOURCES_PASS management=off rows=10 profile=unchanged");
+	}
+
+	private void validateVanillaOreLifecycle(Minecraft minecraft, String phase) {
+		if (!Boolean.getBoolean("clientprobe.vanillaOreSources")) return;
+		Screen parent = minecraft.screen;
+		WorldGeologyProfile global = zone.moddev.mc.orespawn.worldgen.GeomeConfig.globalProfile();
+		JsonObject globalBefore = global.rootCopy();
+		JsonObject activeBefore = WorldGeologyProfileManager.activeProfile().rootCopy();
+		if (!"before_world".equals(phase) && !net.minecraft.tags.BlockTags.getAllTags()
+				.getAvailableTags().contains(new net.minecraft.util.ResourceLocation("forge:ores/coal"))) {
+			throw new IllegalStateException("Post-world check did not retain Forge's loaded ore tags");
+		}
+		for (boolean managed : new boolean[]{false, true}) {
+			JsonObject root = global.rootCopy();
+			root.addProperty("manage_vanilla_ores", managed);
+			GeologyEditorSession session = new GeologyEditorSession(WorldGeologyProfile.fromJson(root, global));
+			JsonObject before = session.profile().rootCopy();
+			OreSourceListScreen screen = new OreSourceListScreen(parent, session);
+			minecraft.setScreen(screen);
+			validateVanillaOreRows(screen);
+			for (GeologyEditorSession.OreSourceGroup group : session.oreSourceGroups()) {
+				if (group.hasManagedPlacementSource() != managed)
+					throw new IllegalStateException("Listing changed vanilla placement eligibility");
+			}
+			if (!before.equals(session.profile().rootCopy()))
+				throw new IllegalStateException("Show All changed the editor profile");
+			minecraft.setScreen(parent);
+			String check = phase + ":" + managed;
+			vanillaOreLifecycleChecks.add(check);
+			System.out.println("VANILLA_ORE_LIFECYCLE_PASS " + check + " rows=10 profile=unchanged");
+		}
+		if (!globalBefore.equals(global.rootCopy())
+				|| !activeBefore.equals(WorldGeologyProfileManager.activeProfile().rootCopy()))
+			throw new IllegalStateException("Browsing Ore Sources changed a live generation profile");
+	}
+
+	private static void validateVanillaOreRows(OreSourceListScreen screen) {
+		if (firstList(screen).size() != 0) {
+			throw new IllegalStateException("Routine vanilla ores should start hidden");
+		}
+		Button showAll = buttonWithCaption(screen, I18n.get("button.orespawn.show_all"));
+		if (showAll == null) throw new IllegalStateException("Missing Show All control");
+		showAll.onPress();
+		CompactScrollList groups = firstList(screen);
+		String[] expected = { "Coal", "Diamond", "Emerald", "Gold", "Gold", "Iron", "Lapis", "Netherite Scrap", "Quartz", "Redstone" };
+		if (groups.size() != expected.length) {
+			throw new IllegalStateException("Show All should list ten target-native vanilla ore groups, found " + groups.size());
+		}
+		for (int row = 0; row < expected.length; row++) {
+			if (!groups.rowText(row).startsWith(expected[row] + " - ")) {
+				throw new IllegalStateException("Unexpected vanilla ore row: " + groups.rowText(row));
+			}
+		}
+		Button hideSingles = buttonWithCaption(screen, I18n.get("button.orespawn.ore_source.hide_single"));
+		if (hideSingles == null) throw new IllegalStateException("Missing Hide Singles control");
+		hideSingles.onPress();
+		if (firstList(screen).size() != 0) throw new IllegalStateException("Hide Singles should hide vanilla ores");
+	}
+
+	private static CompactScrollList firstList(Screen screen) {
+		for (Widget widget : widgets(screen)) {
+			if (widget instanceof CompactScrollList) return (CompactScrollList) widget;
+		}
+		throw new IllegalStateException("Missing Groups list");
+	}
+
+	private static Button buttonWithCaption(Screen screen, String caption) {
+		for (Widget widget : widgets(screen)) {
+			if (widget instanceof Button && caption.equals(
+					TextFormatting.stripFormatting(widget.getMessage().getString()))) {
+				return (Button) widget;
+			}
+		}
+		return null;
 	}
 
 	private void validateLongEditorRoundTrip(Minecraft minecraft, Screen parent) {
@@ -377,7 +529,7 @@ public final class ClientProbeTestMod {
 		for (Widget widget : widgets(screen)) {
 			if (!(widget instanceof Button)) continue;
 			String caption = TextFormatting.stripFormatting(((Button) widget).getMessage().getString());
-			if ("done".equalsIgnoreCase(caption)) {
+			if (I18n.get("gui.done").equals(caption)) {
 				((Button) widget).onPress();
 				return;
 			}
@@ -392,7 +544,7 @@ public final class ClientProbeTestMod {
 	}
 
 	private static boolean isWorldSettingsButton(Widget widget) {
-		return widget instanceof Button
+		return widget instanceof net.minecraft.client.gui.widget.button.Button
 				&& TextFormatting.stripFormatting(widget.getMessage().getString())
 						.toLowerCase(java.util.Locale.ROOT).contains("orespawn");
 	}
@@ -429,6 +581,8 @@ public final class ClientProbeTestMod {
 		Properties values = new Properties();
 		values.setProperty("world_settings_opened", Boolean.toString(worldSettingsOpened));
 		values.setProperty("long_editor_roundtrip", Boolean.toString(longEditorRoundTrip));
+		values.setProperty("vanilla_ore_sources_verified", Boolean.toString(vanillaOreSourcesVerified));
+		values.setProperty("vanilla_ore_lifecycle_checks", Integer.toString(vanillaOreLifecycleChecks.size()));
 		values.setProperty("editor_routes", Integer.toString(editorRoutes.size()));
 		values.setProperty("editor_classes", editorRoutes.toString());
 		values.setProperty("first_world_rendered", Boolean.toString(firstWorldFrames >= 8));

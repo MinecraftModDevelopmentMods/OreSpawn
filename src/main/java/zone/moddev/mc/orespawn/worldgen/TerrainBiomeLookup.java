@@ -19,7 +19,7 @@ public final class TerrainBiomeLookup {
 
 	public static Biome atBlock(BiomeManager manager,
 			int blockX, int blockY, int blockZ) {
-		return manager.getNoiseBiomeAtQuart(Math.floorDiv(blockX, 4),
-				Math.floorDiv(blockY, 4), Math.floorDiv(blockZ, 4));
+		// The convenience quart getter is client-only in 1.16. Use the same source directly.
+		return atBlock(manager.noiseBiomeSource, blockX, blockY, blockZ);
 	}
 }
