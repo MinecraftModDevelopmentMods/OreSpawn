@@ -11,7 +11,17 @@
 #
 name: "CodeQL"
 
-on: [push, pull_request]
+on:
+  push:
+    paths-ignore:
+      - '.github/scripts/modrinth-*'
+      - '.github/workflows/*modrinth*'
+      - '.github/MODRINTH.md'
+  pull_request:
+    paths-ignore:
+      - '.github/scripts/modrinth-*'
+      - '.github/workflows/*modrinth*'
+      - '.github/MODRINTH.md'
 #on:
 #  push:
 #    branches: [ master-1.12 ]
