@@ -9,13 +9,40 @@ on:
         description: Published version, or latest-published for the latest release of each Minecraft version and loader.
         required: true
         type: string
+      release_type:
+        description: Match the published release channel. Use release for latest-published.
+        required: true
+        default: release
+        type: choice
+        options:
+          - release
+          - beta
+          - alpha
       confirm_live_publication:
         description: Confirm copying the published files to Modrinth. Nothing is rebuilt or republished elsewhere.
         required: true
         default: false
         type: boolean
+  workflow_call:
+    inputs:
+      release_version:
+        required: true
+        type: string
+      artifact_name:
+        required: true
+        type: string
+      release_type:
+        default: release
+        type: string
+      confirm_live_publication:
+        required: true
+        type: boolean
+    secrets:
+      MODRINTH_TOKEN:
+        required: true
 
 permissions:
+  actions: read
   contents: read
 
 jobs:
@@ -32,6 +59,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_VERSION: ${{ inputs.release_version }}
+          RELEASE_TYPE: ${{ inputs.release_type || 'release' }}
+          RELEASE_ARTIFACT: ${{ inputs.artifact_name }}
         run: node .github/scripts/modrinth-release.mjs select
 
   publish:
@@ -50,8 +79,16 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       RELEASE_VERSION: ${{ matrix.version }}
+      RELEASE_TYPE: ${{ inputs.release_type || 'release' }}
+      RELEASE_ARTIFACT: ${{ inputs.artifact_name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Download the original release bundle
+        if: inputs.artifact_name != ''
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: ${{ inputs.artifact_name }}
+          path: ${{ runner.temp }}/release-input
       - name: Verify published files and check for an existing upload
         id: prepare
         run: node .github/scripts/modrinth-release.mjs prepare
@@ -67,7 +104,7 @@ jobs:
           modrinth-retry-attempts: 1
           name: ${{ steps.prepare.outputs.name }}
           version: ${{ matrix.version }}
-          version-type: release
+          version-type: ${{ inputs.release_type || 'release' }}
           changelog-file: ${{ runner.temp }}/release-input/CHANGELOG.md
           loaders: ${{ steps.prepare.outputs.loader }}
           game-versions: ${{ steps.prepare.outputs.minecraft }}

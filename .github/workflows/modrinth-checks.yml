@@ -5,10 +5,12 @@ on:
     paths:
       - '.github/scripts/modrinth-*'
       - '.github/workflows/*modrinth*'
+      - '.github/workflows/deploy-release.yml'
   pull_request:
     paths:
       - '.github/scripts/modrinth-*'
       - '.github/workflows/*modrinth*'
+      - '.github/workflows/deploy-release.yml'
 
 permissions:
   contents: read
