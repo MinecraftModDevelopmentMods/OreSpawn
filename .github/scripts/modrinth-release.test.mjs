@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
-import { checksumFor, findExistingVersion, latestPublished, matchingVersion, publicCurseForgeFile, releaseMetadata } from './modrinth-release.mjs';
+import { checksumFor, findExistingVersion, latestPublished, matchingVersion, prepare, publicCurseForgeFile, releaseMetadata, selectVersions } from './modrinth-release.mjs';
 
 const properties = 'mod_id=orespawn\nmod_version=4.1.1.121012\nminecraft_version=1.21.1\nloader_name=neoforge\ncurseforge_project_id=245586';
 const metadata = releaseMetadata('4.1.1.121012', properties);
@@ -89,4 +93,132 @@ test('require an exact public CurseForge release with the matching loader, game 
   assert.throws(() => publicCurseForgeFile([{ ...file, versions: ['1.20.1', 'NeoForge'] }], metadata, 42));
   assert.throws(() => publicCurseForgeFile([{ ...file, versions: ['1.21.1', 'Forge'] }], metadata, 42));
   assert.throws(() => publicCurseForgeFile([{ ...file, versions: ['1.21.1', 'Forge', 'NeoForge'] }], metadata, 42));
+});
+
+for (const channel of ['beta', 'alpha']) test(`preserve the ${channel} channel and reject a conflicting existing channel`, () => {
+  const expected = { ...metadata, releaseType: channel };
+  assert.equal(matchingVersion([{ ...existing, version_type: channel }], expected, hashes).id, existing.id);
+  assert.throws(() => matchingVersion([existing], expected, hashes));
+  const file = { id: 123, name: metadata.files[0], type: channel, filesize: 42, versions: ['1.21.1', 'NeoForge'] };
+  assert.equal(publicCurseForgeFile([file], expected, 42).id, 123);
+});
+
+async function releaseFixture(t, useArtifact = true) {
+  const directory = await mkdtemp(join(tmpdir(), 'orespawn-modrinth-'));
+  const saved = Object.fromEntries(['RELEASE_VERSION', 'RELEASE_TYPE', 'RELEASE_ARTIFACT', 'GITHUB_OUTPUT'].map(key => [key, process.env[key]]));
+  t.after(async () => {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    assert.equal(dirname(directory), resolve(tmpdir()));
+    await rm(directory, { recursive: true });
+  });
+  process.env.RELEASE_VERSION = metadata.version;
+  process.env.RELEASE_TYPE = 'release';
+  process.env.RELEASE_ARTIFACT = useArtifact ? 'original-release-bundle' : '';
+  delete process.env.GITHUB_OUTPUT;
+  const payloads = Object.fromEntries(metadata.files.map(filename => [filename, Buffer.from(`published bytes: ${filename}`)]));
+  const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+  payloads.SHA256SUMS = Buffer.from(metadata.files.map(filename => `${digest(payloads[filename])}  ${filename}\n`).join(''));
+  const release = {
+    tag_name: metadata.version, draft: false, prerelease: false,
+    body: 'Original public notes.', html_url: 'https://github.com/MinecraftModDevelopmentMods/OreSpawn/releases/example',
+    assets: Object.entries(payloads).map(([name, bytes]) => ({ name, size: bytes.length, digest: `sha256:${digest(bytes)}`, browser_download_url: `https://downloads.example/${name}` })),
+  };
+  if (useArtifact) for (const [name, bytes] of Object.entries(payloads)) await writeFile(join(directory, name), bytes);
+  const requested = [];
+  t.mock.method(globalThis, 'fetch', async url => {
+    requested.push(url);
+    if (url.includes('/releases/tags/')) return Response.json(release);
+    if (url.includes('/contents/gradle.properties')) return Response.json({ content: Buffer.from(properties).toString('base64') });
+    if (url.endsWith('/project/cXWN0TpD')) return Response.json({ source_url: 'https://github.com/MinecraftModDevelopmentMods/OreSpawn', status: 'approved' });
+    if (url.includes('/project/cXWN0TpD/version/')) return new Response('', { status: 404 });
+    if (url.startsWith('https://downloads.example/')) return new Response(payloads[url.split('/').at(-1)]);
+    if (url.includes('/releases?per_page=')) return Response.json([release, { tag_name: '4.1.2.121012' }]);
+    if (url === 'https://api.cfwidget.com/245586') {
+      assert.equal(useArtifact, false, 'Automatic publishing must not wait for a public CurseForge listing');
+      return Response.json({ files: [
+        { id: 123, name: metadata.files[0], type: process.env.RELEASE_TYPE, filesize: payloads[metadata.files[0]].length, versions: ['1.21.1', 'NeoForge'] },
+        { name: 'OreSpawn-4.1.2.121012.jar', type: 'alpha' },
+      ] });
+    }
+    throw new Error(`Unexpected request: ${url}`);
+  });
+  return { directory, payloads, requested };
+}
+
+test('automatic publishing reuses the exact bundle without downloading jars or waiting for CurseForge', async t => {
+  const fixture = await releaseFixture(t);
+  await prepare(fixture.directory);
+  const receipt = JSON.parse(await readFile(join(fixture.directory, 'modrinth-receipt.json'), 'utf8'));
+  assert.equal(receipt.preparedArtifact, 'original-release-bundle');
+  assert.deepEqual(receipt.curseforge, { uploadCompletedByReleaseWorkflow: true, publicListingChecked: false });
+  assert.equal(receipt.metadata.releaseType, 'release');
+  assert.equal(fixture.requested.some(url => url.startsWith('https://downloads.example/')), false);
+  for (const [name, bytes] of Object.entries(fixture.payloads)) assert.deepEqual(await readFile(join(fixture.directory, name)), bytes);
+  assert.equal(await readFile(join(fixture.directory, 'CHANGELOG.md'), 'utf8'), 'Original public notes.');
+});
+
+test('a same-size corrupt artifact cannot pass even with an edited checksum manifest', async t => {
+  const fixture = await releaseFixture(t);
+  const name = metadata.files[0];
+  const changed = Buffer.from(fixture.payloads[name]);
+  changed[0] ^= 1;
+  await writeFile(join(fixture.directory, name), changed);
+  const manifest = fixture.payloads.SHA256SUMS.toString().replace(createHash('sha256').update(fixture.payloads[name]).digest('hex'), createHash('sha256').update(changed).digest('hex'));
+  await writeFile(join(fixture.directory, 'SHA256SUMS'), manifest);
+  await assert.rejects(prepare(fixture.directory), /sha256/);
+});
+
+test('missing bundle files stop publication rather than falling back to another jar', async t => {
+  const fixture = await releaseFixture(t);
+  await rm(join(fixture.directory, metadata.files[1]));
+  await assert.rejects(prepare(fixture.directory), /ENOENT/);
+  assert.equal(fixture.requested.some(url => url.startsWith('https://downloads.example/')), false);
+});
+
+test('manual recovery downloads original files and checks the chosen public channel', async t => {
+  const fixture = await releaseFixture(t, false);
+  process.env.RELEASE_TYPE = 'beta';
+  await prepare(fixture.directory);
+  const receipt = JSON.parse(await readFile(join(fixture.directory, 'modrinth-receipt.json'), 'utf8'));
+  assert.equal(receipt.metadata.releaseType, 'beta');
+  assert.equal(receipt.curseforge.id, 123);
+  assert.equal(fixture.requested.filter(url => url.startsWith('https://downloads.example/')).length, 4);
+});
+
+test('a batch cannot reuse one artifact or label alpha releases as stable', async t => {
+  await releaseFixture(t, true);
+  process.env.RELEASE_VERSION = 'latest-published';
+  await assert.rejects(selectVersions(), /one explicit version/);
+  process.env.RELEASE_ARTIFACT = '';
+  process.env.RELEASE_TYPE = 'alpha';
+  await assert.rejects(selectVersions(), /stable releases only/);
+});
+
+test('latest-published excludes newer alpha files even when GitHub calls them ordinary releases', async t => {
+  await releaseFixture(t, false);
+  process.env.RELEASE_VERSION = 'latest-published';
+  assert.deepEqual(await selectVersions(), [metadata.version]);
+});
+
+test('invalid channels stop before publication', async t => {
+  const fixture = await releaseFixture(t);
+  process.env.RELEASE_TYPE = 'preview';
+  await assert.rejects(prepare(fixture.directory), /Invalid release channel/);
+  assert.deepEqual(fixture.requested, []);
+});
+
+test('the release workflow calls Modrinth only after GitHub and passes the original bundle and secret', async () => {
+  const workflow = await readFile(new URL('../workflows/deploy-release.yml', import.meta.url), 'utf8');
+  const job = workflow.slice(workflow.indexOf('\n  publish_modrinth:'));
+  assert.match(job, /needs:\n      - preflight\n      - build\n      - publish_github/);
+  assert.match(job, /uses: \.\/\.github\/workflows\/publish-modrinth.yml/);
+  assert.match(job, /artifact_name: \$\{\{ needs.build.outputs.artifact_name \}\}/);
+  assert.match(job, /release_type: \$\{\{ inputs.curseforge_release_level \}\}/);
+  assert.match(job, /confirm_live_publication: \$\{\{ inputs.confirm_live_publication \}\}/);
+  assert.match(job, /MODRINTH_TOKEN: \$\{\{ secrets.MODRINTH_TOKEN \}\}/);
+  const confirmation = workflow.slice(workflow.indexOf('\n  release_confirmation:'), workflow.indexOf('\n  create_release_tag:'));
+  assert.match(confirmation, /for name in CURSEFORGE_TOKEN MODRINTH_TOKEN /);
 });

@@ -1,6 +1,6 @@
 name: Release OreSpawn
 
-run-name: Release OreSpawn ${{ inputs.release_version }} (CurseForge ${{ inputs.curseforge_release_level }})
+run-name: Release OreSpawn ${{ inputs.release_version }} (${{ inputs.curseforge_release_level }})
 
 on:
   workflow_dispatch:
@@ -10,7 +10,7 @@ on:
         required: true
         type: string
       curseforge_release_level:
-        description: CurseForge release level only; this does not change the GitHub Release type.
+        description: Release level for CurseForge and Modrinth; GitHub uses an ordinary release.
         required: true
         default: release
         type: choice
@@ -19,7 +19,7 @@ on:
           - beta
           - alpha
       confirm_live_publication:
-        description: Confirm publication to Maven, CurseForge, and GitHub after the build passes.
+        description: Confirm publication to Maven, CurseForge, GitHub and Modrinth after the build passes.
         required: true
         default: false
         type: boolean
@@ -398,7 +398,7 @@ jobs:
             echo "- Version: \`$RELEASE_VERSION\`"
             echo "- Target branch: \`$RELEASE_BRANCH\`"
             echo "- Commit: \`$RELEASE_SHA\`"
-            echo "- CurseForge release level: \`$RELEASE_LEVEL\`"
+            echo "- CurseForge and Modrinth release level: \`$RELEASE_LEVEL\`"
             echo "- GitHub Release type: ordinary release"
             echo
             echo "### Public artifact checksums"
@@ -419,6 +419,7 @@ jobs:
         env:
           CONFIRM_LIVE_PUBLICATION: ${{ inputs.confirm_live_publication }}
           CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
           MAVEN_UPLOAD_URL: ${{ secrets.MAVEN_UPLOAD_URL }}
           MAVEN_UPLOAD_USERNAME: ${{ secrets.MAVEN_UPLOAD_USERNAME }}
           MAVEN_UPLOAD_PASSWORD: ${{ secrets.MAVEN_UPLOAD_PASSWORD }}
@@ -430,7 +431,7 @@ jobs:
           fi
           echo "Live publication confirmed for ${{ needs.preflight.outputs.release_tag }}"
           missing=()
-          for name in CURSEFORGE_TOKEN MAVEN_UPLOAD_URL MAVEN_UPLOAD_USERNAME MAVEN_UPLOAD_PASSWORD; do
+          for name in CURSEFORGE_TOKEN MODRINTH_TOKEN MAVEN_UPLOAD_URL MAVEN_UPLOAD_USERNAME MAVEN_UPLOAD_PASSWORD; do
             if [[ -z "${!name:-}" ]]; then
               missing+=("$name")
             fi
@@ -439,7 +440,7 @@ jobs:
             printf 'Required release secret is unavailable: %s\n' "${missing[@]}" >&2
             exit 1
           fi
-          echo "All four required release secrets are available."
+          echo "All five required release secrets are available."
 
   create_release_tag:
     name: Create validated release tag
@@ -656,7 +657,7 @@ jobs:
       - name: Verify artifact
         run: (cd "$RUNNER_TEMP/release-input" && sha256sum --check SHA256SUMS)
 
-      - name: Publish GitHub Release last
+      - name: Publish GitHub Release
         uses: Kira-NT/mc-publish@52307b03863581dec6b652b83e597aec02ebb075 # v3.3.1
         with:
           github-token: ${{ github.token }}
@@ -674,3 +675,18 @@ jobs:
             ${{ runner.temp }}/release-input/${{ needs.preflight.outputs.sources_jar }}
             ${{ runner.temp }}/release-input/${{ needs.preflight.outputs.javadoc_jar }}
             ${{ runner.temp }}/release-input/SHA256SUMS
+
+  publish_modrinth:
+    name: Publish Modrinth
+    needs:
+      - preflight
+      - build
+      - publish_github
+    uses: ./.github/workflows/publish-modrinth.yml
+    with:
+      release_version: ${{ needs.preflight.outputs.release_version }}
+      artifact_name: ${{ needs.build.outputs.artifact_name }}
+      release_type: ${{ inputs.curseforge_release_level }}
+      confirm_live_publication: ${{ inputs.confirm_live_publication }}
+    secrets:
+      MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}

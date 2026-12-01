@@ -57,7 +57,7 @@ export function matchingVersion(versions, metadata, hashes) {
   assert.equal(existing.status, 'listed', 'Existing Modrinth version is not public');
   assert.deepEqual(existing.game_versions, [metadata.minecraft], 'Existing Minecraft metadata differs');
   assert.deepEqual(existing.loaders, [metadata.loader], 'Existing loader differs');
-  assert.equal(existing.version_type, 'release', 'Existing release channel differs');
+  assert.equal(existing.version_type, metadata.releaseType ?? 'release', 'Existing release channel differs');
   assert.deepEqual(existing.dependencies, [], 'OreSpawn does not require another mod');
   assert.equal(existing.files.length, metadata.files.length, 'Existing file set differs');
   for (const filename of metadata.files) {
@@ -92,15 +92,21 @@ async function output(name, value) {
 
 export async function selectVersions() {
   const requested = process.env.RELEASE_VERSION;
+  const releaseType = process.env.RELEASE_TYPE || 'release';
+  assert.ok(['release', 'beta', 'alpha'].includes(releaseType), 'Invalid release channel');
   let versions = [requested];
   if (requested === 'latest-published') {
+    assert.ok(!process.env.RELEASE_ARTIFACT, 'A release bundle can only be used for one explicit version');
+    assert.equal(releaseType, 'release', 'Batch backfills select stable releases only');
     const releases = [];
     for (let page = 1; ; page++) {
       const batch = await json(`https://api.github.com/repos/${repository}/releases?per_page=100&page=${page}`);
       releases.push(...batch);
       if (batch.length < 100) break;
     }
-    versions = latestPublished(releases);
+    const widget = await json('https://api.cfwidget.com/245586');
+    const stableFiles = new Set(widget.files.filter(file => file.type === 'release').map(file => file.name));
+    versions = latestPublished(releases.filter(release => stableFiles.has(`OreSpawn-${release.tag_name}.jar`)));
     assert.ok(versions.length, 'No published OreSpawn 4 releases found');
   }
   for (const version of versions) assert.match(version, /^4\.\d+\.\d+\.\d+$/);
@@ -113,7 +119,7 @@ export function publicCurseForgeFile(files, metadata, mainSize) {
   const matches = files.filter(file => file.name === metadata.files[0]);
   assert.equal(matches.length, 1, 'Expected one public CurseForge main file');
   const file = matches[0];
-  assert.equal(file.type, 'release');
+  assert.equal(file.type, metadata.releaseType ?? 'release');
   assert.equal(file.filesize, mainSize, 'CurseForge size differs from GitHub');
   assert.ok(file.versions.includes(metadata.minecraft), 'CurseForge Minecraft metadata differs');
   assert.ok(file.versions.includes(metadata.loader === 'forge' ? 'Forge' : 'NeoForge'), 'CurseForge loader differs');
@@ -124,10 +130,14 @@ export function publicCurseForgeFile(files, metadata, mainSize) {
 export async function prepare(directory) {
   const version = process.env.RELEASE_VERSION;
   assert.match(version ?? '', /^4\.\d+\.\d+\.\d+$/);
+  const releaseType = process.env.RELEASE_TYPE || 'release';
+  assert.ok(['release', 'beta', 'alpha'].includes(releaseType), 'Invalid release channel');
+  const preparedArtifact = process.env.RELEASE_ARTIFACT;
   const release = await json(`https://api.github.com/repos/${repository}/releases/tags/${version}`);
   assert.ok(!release.draft && !release.prerelease, 'Only published stable releases can be copied');
   const source = await json(`https://api.github.com/repos/${repository}/contents/gradle.properties?ref=${version}`);
   const metadata = releaseMetadata(version, Buffer.from(source.content, 'base64').toString('utf8'));
+  metadata.releaseType = releaseType;
   const modrinthProject = await json(`https://api.modrinth.com/v2/project/${project}`);
   assert.equal(modrinthProject.source_url, `https://github.com/${repository}`);
   assert.equal(modrinthProject.status, 'approved');
@@ -135,12 +145,17 @@ export async function prepare(directory) {
   for (const filename of [...metadata.files, 'SHA256SUMS']) {
     const asset = release.assets.find(asset => asset.name === filename);
     assert.ok(asset, `Published release is missing ${filename}`);
-    const response = await fetch(asset.browser_download_url, { signal: AbortSignal.timeout(120000) });
-    assert.ok(response.ok, `Published asset download failed: ${filename}`);
-    const bytes = Buffer.from(await response.arrayBuffer());
+    let bytes;
+    if (preparedArtifact) {
+      bytes = await readFile(join(directory, filename));
+    } else {
+      const response = await fetch(asset.browser_download_url, { signal: AbortSignal.timeout(120000) });
+      assert.ok(response.ok, `Published asset download failed: ${filename}`);
+      bytes = Buffer.from(await response.arrayBuffer());
+    }
     assert.equal(bytes.length, asset.size, `Published size differs: ${filename}`);
     if (asset.digest) assert.equal(`sha256:${createHash('sha256').update(bytes).digest('hex')}`, asset.digest);
-    await writeFile(join(directory, filename), bytes, { flag: 'wx' });
+    if (!preparedArtifact) await writeFile(join(directory, filename), bytes, { flag: 'wx' });
   }
   const manifest = await readFile(join(directory, 'SHA256SUMS'), 'utf8');
   const hashes = {};
@@ -150,12 +165,18 @@ export async function prepare(directory) {
     assert.equal(sha256, checksumFor(manifest, filename), `Published SHA256 mismatch: ${filename}`);
     hashes[filename] = { sha256, sha512: createHash('sha512').update(bytes).digest('hex'), bytes: bytes.length };
   }
-  const widget = await json('https://api.cfwidget.com/245586');
-  const curseforge = publicCurseForgeFile(widget.files, metadata, hashes[metadata.files[0]].bytes);
+  let curseforge;
+  if (preparedArtifact) {
+    // The caller has completed the upload; its public listing may still be pending.
+    curseforge = { uploadCompletedByReleaseWorkflow: true, publicListingChecked: false };
+  } else {
+    const widget = await json('https://api.cfwidget.com/245586');
+    curseforge = publicCurseForgeFile(widget.files, metadata, hashes[metadata.files[0]].bytes);
+  }
   const existing = await findExistingVersion(metadata, hashes);
   // Keep the original public notes, including their links and release history.
   await writeFile(join(directory, 'CHANGELOG.md'), release.body || `[Release notes](${release.html_url})\n`, { flag: 'wx' });
-  await writeFile(join(directory, 'modrinth-receipt.json'), JSON.stringify({ metadata, hashes, curseforge, githubRelease: release.html_url, existingVersion: existing?.id }, null, 2));
+  await writeFile(join(directory, 'modrinth-receipt.json'), JSON.stringify({ metadata, hashes, curseforge, preparedArtifact, githubRelease: release.html_url, existingVersion: existing?.id }, null, 2));
   for (const [name, value] of Object.entries({ name: metadata.name, minecraft: metadata.minecraft, loader: metadata.loader,
     files: metadata.files.map(file => join(directory, file)).join('\n'), publish: String(!existing), existing_version: existing?.id ?? '' })) await output(name, value);
   console.log(`${version}: ${existing ? 'identical release already published' : 'published files verified and ready to copy'}`);
