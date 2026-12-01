@@ -1,6 +1,16 @@
 name: Validate Gradle Wrapper
 
-on: [push, pull_request]
+on:
+  push:
+    paths-ignore:
+      - '.github/scripts/modrinth-*'
+      - '.github/workflows/*modrinth*'
+      - '.github/MODRINTH.md'
+  pull_request:
+    paths-ignore:
+      - '.github/scripts/modrinth-*'
+      - '.github/workflows/*modrinth*'
+      - '.github/MODRINTH.md'
 
 jobs:
   validation:

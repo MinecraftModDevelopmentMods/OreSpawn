@@ -1,0 +1,23 @@
+name: Modrinth publishing checks
+
+on:
+  push:
+    paths:
+      - '.github/scripts/modrinth-*'
+      - '.github/workflows/*modrinth*'
+  pull_request:
+    paths:
+      - '.github/scripts/modrinth-*'
+      - '.github/workflows/*modrinth*'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Test release selection, metadata, checksums and duplicate protection
+        run: node --test .github/scripts/modrinth-release.test.mjs

@@ -1,0 +1,89 @@
+name: Copy published OreSpawn releases to Modrinth
+
+run-name: Copy OreSpawn ${{ inputs.release_version }} to Modrinth
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_version:
+        description: Published version, or latest-published for the latest release of each Minecraft version and loader.
+        required: true
+        type: string
+      confirm_live_publication:
+        description: Confirm copying the published files to Modrinth. Nothing is rebuilt or republished elsewhere.
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  select:
+    if: github.repository == 'MinecraftModDevelopmentMods/OreSpawn' && inputs.confirm_live_publication
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      versions: ${{ steps.select.outputs.versions }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - id: select
+        name: Select published releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ inputs.release_version }}
+        run: node .github/scripts/modrinth-release.mjs select
+
+  publish:
+    name: Copy ${{ matrix.version }}
+    needs: select
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        version: ${{ fromJSON(needs.select.outputs.versions) }}
+    concurrency:
+      group: orespawn-modrinth-${{ matrix.version }}
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_VERSION: ${{ matrix.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Verify published files and check for an existing upload
+        id: prepare
+        run: node .github/scripts/modrinth-release.mjs prepare
+      - name: Copy release to Modrinth
+        id: publish
+        if: steps.prepare.outputs.publish == 'true'
+        uses: Kira-NT/mc-publish@52307b03863581dec6b652b83e597aec02ebb075 # v3.3.1
+        with:
+          modrinth-id: cXWN0TpD
+          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
+          modrinth-featured: false
+          modrinth-unfeature-mode: none
+          modrinth-retry-attempts: 1
+          name: ${{ steps.prepare.outputs.name }}
+          version: ${{ matrix.version }}
+          version-type: release
+          changelog-file: ${{ runner.temp }}/release-input/CHANGELOG.md
+          loaders: ${{ steps.prepare.outputs.loader }}
+          game-versions: ${{ steps.prepare.outputs.minecraft }}
+          game-version-filter: none
+          environment: client | server
+          files: ${{ steps.prepare.outputs.files }}
+          fail-mode: fail
+      - name: Verify public downloads against the original checksums
+        env:
+          MODRINTH_VERSION: ${{ steps.publish.outputs.modrinth-version || steps.prepare.outputs.existing_version }}
+        run: node .github/scripts/modrinth-release.mjs verify
+      - name: Save publication receipt
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: modrinth-${{ matrix.version }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/release-input/modrinth-receipt.json
+          if-no-files-found: warn
+          retention-days: 90
