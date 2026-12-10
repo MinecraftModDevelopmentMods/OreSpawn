@@ -23,6 +23,7 @@ public final class Features {
 		event.getRegistry().register(FlatBedrockFeature.FEATURE);
 		event.getRegistry().register(BiomeSurfaceFeature.FEATURE);
 		VanillaOreFeatureGate.registerFeatures(event.getRegistry());
+        zone.moddev.mc.orespawn.worldgen.AquiferMaterialSubstitution.registerFeatures(event.getRegistry());
 	}
 
 	private Features() {

@@ -190,7 +190,7 @@ project.ext.oreSpawnBuild.forge37ServerCommand = { File runtime, File runDirecto
             .replace('-DlibraryDirectory=libraries',
                     "-DlibraryDirectory=${libraries.canonicalPath}"), 'UTF-8')
     List<String> command = [project.ext.oreSpawnBuild.java16Launcher.get()
-            .executablePath.asFile.absolutePath, '-Xms512m', '-Xmx2g']
+            .executablePath.asFile.absolutePath, '-Xms512m', '-Xmx2g', '-Dfile.encoding=UTF-8']
     command.addAll(jvmOptions)
     command.add("@${absoluteArguments.absolutePath}")
     command.add('nogui')

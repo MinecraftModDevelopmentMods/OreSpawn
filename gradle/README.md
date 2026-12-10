@@ -11,6 +11,8 @@ build file. The root applies them in dependency order.
 | `verification/client-and-benchmark.gradle` | Isolated development-client and world-generation probes. |
 | `verification/ore-sources.gradle` | Test-only future MMD providers and missing-provider reloads. |
 | `verification/native-ores.gradle` | Managed Nether quartz, tag-only fluids, reloads and new-terrain edits. |
+| `verification/admin-tools.gradle` | Guarded admin jobs, surveys, recovery and restarts. |
+| `verification/parity.gradle` | Native formation, fluid and retrogen fixtures. |
 | `verification/performance.gradle` | Matched world-generation timings and completed-world hashes. |
 | `verification/packaged-forge.gradle` | Finished-jar checks in disposable official Forge installs. |
 | `release/artifacts.gradle` | Release jars, documentation parity, artifact audits, and checksums. |
@@ -47,6 +49,11 @@ Packaged checks require `packagedForgeServerRuntime` and
 `packagedForgeClientRuntime` properties pointing to disposable official Forge
 installs. They are not part of ordinary `check`; the server command ends in
 literal `nogui`.
+
+Admin and parity checks retain their worlds and reports. Use a new
+`-PadminIntegrationLabel=<name>` or `-PparityRunLabel=<name>` for another run;
+preparation refuses to erase an earlier result. If client assets are shared
+elsewhere, `-PpackagedForgeAssets=<directory>` lets the client read them in place.
 
 Run Gradle with Java 17 and compile Minecraft code with the pinned Java 16
 toolchain. A warm-cache offline build is useful for day-to-day work, but a

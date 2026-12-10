@@ -2,9 +2,11 @@ import groovy.json.JsonSlurper
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.util.jar.Manifest
+
+// Build the jars we publish, then inspect their contents and checksums. The
+// test mods and their worlds must never make it into these files.
 import java.util.zip.ZipFile
 
-// Check exactly the jars and guides users will receive.
 def shared = project.ext.oreSpawnBuild
 def expectedMavenGroup = shared.mavenGroup
 def expectedMavenArtifact = shared.mavenArtifact
@@ -26,11 +28,11 @@ tasks.named('jar', Jar) {
     manifest {
         attributes([
                 'Specification-Title'      : 'OreSpawn',
-                'Specification-Vendor'     : 'SkyBlade1978',
+                'Specification-Vendor'     : project.mod_vendor,
                 'Specification-Version'    : '1',
                 'Implementation-Title'     : base.archivesName.get(),
                 'Implementation-Version'   : project.version,
-                'Implementation-Vendor'    : 'SkyBlade1978',
+                'Implementation-Vendor'    : project.mod_vendor,
                 'OreSpawn-API-Version'     : '1',
                 'FMLAT'                    : 'accesstransformer.cfg',
                 'Maven-Artifact'           : expectedMavenCoordinate,
@@ -89,7 +91,7 @@ def preparedReleaseDir = providers.gradleProperty('preparedReleaseDir')
 tasks.register('verifyReleaseConfiguration') {
     group = 'verification'
     doLast {
-        if (project.mod_version != '4.1.0.117011'
+        if (project.mod_version != '4.1.7.117011'
                 || project.mod_group != expectedMavenGroup
                 || project.minecraft_version != '1.17.1'
                 || project.forge_version != '37.1.1'
@@ -103,9 +105,9 @@ tasks.register('verifyReleaseConfiguration') {
             throw new GradleException('Unexpected dispatcher or Java target metadata')
         }
         List<String> expectedPublicArtifacts = [
-                'OreSpawn-4.1.0.117011.jar',
-                'OreSpawn-4.1.0.117011-sources.jar',
-                'OreSpawn-4.1.0.117011-javadoc.jar'
+                'OreSpawn-4.1.7.117011.jar',
+                'OreSpawn-4.1.7.117011-sources.jar',
+                'OreSpawn-4.1.7.117011-javadoc.jar'
         ]
         if (base.archivesName.get() != expectedMavenArtifact
                 || expectedReleaseFiles.get().collect { it.toString() } != expectedPublicArtifacts) {
@@ -122,7 +124,7 @@ tasks.register('verifyReleaseConfiguration') {
                 'src/main/java/zone/moddev/mc/orespawn/worldgen/LegacyMineralogyProfileMigration.java',
                 'README.md', 'CHANGELOG.txt'
         ].each { path ->
-            if (!file(path).getText('UTF-8').contains('4.1.0.117011')) {
+            if (!file(path).getText('UTF-8').contains('4.1.7.117011')) {
                 throw new GradleException("Release identity missing from ${path}")
             }
         }
@@ -141,7 +143,7 @@ tasks.register('verifyReleaseConfiguration') {
         }
         def schema = new JsonSlurper().parse(file('docs/schemas/orespawn-provider.schema.json'))
         if (!(schema.properties.schema_version.enum as List).contains(5)) {
-            throw new GradleException('Provider schema must support version 5')
+            throw new GradleException('Ordinary provider schema 5 must remain supported')
         }
     }
 }
@@ -177,8 +179,8 @@ def verifyDocumentationParity = tasks.register('verifyDocumentationParity') {
     dependsOn releaseJar
     doLast {
         List<String> expected = documentationFiles()
-        if (expected.size() != 20 || !expected.contains('VERSIONS.md')) {
-            throw new GradleException("Expected exactly 20 tracked guide files including VERSIONS.md, found ${expected}")
+        if (expected.size() != 22 || !expected.contains('VERSIONS.md')) {
+            throw new GradleException("Expected exactly 22 tracked guide files including VERSIONS.md, found ${expected}")
         }
         assertDocumentationTree(bundledDocumentationDirectory.asFile,
                 expected, 'generated resources')
@@ -208,8 +210,7 @@ tasks.register('verifyReleaseArtifacts') {
         File libs = layout.buildDirectory.dir('libs').get().asFile
         List<File> jars = (libs.listFiles() ?: [] as File[])
                 .findAll { it.name.endsWith('.jar') }.sort { it.name }
-        // Provider interpolation yields GString values; normalize them before
-        // comparing with real filesystem String names.
+        // Convert interpolated GStrings to Strings before comparing them with filesystem names.
         List<String> expected = expectedReleaseFiles.get()
                 .collect { it.toString() }.sort()
         if (jars.collect { it.name } != expected) {
@@ -234,6 +235,9 @@ tasks.register('verifyReleaseArtifacts') {
                         'src/oreSourceMineralsTest/', 'src/oreSourceAdvantageTest/', 'src/worldHashTest/',
                         'agent-notes/', 'AGENTS.md', 'surfaceprobe', 'clientprobe',
                         'oresourceprobe', 'worldhashprobe', 'ci-fixtures/',
+                        'agent-notes/', 'surfaceprobe', 'clientprobe', 'adminprobe', 'admintoolsprobe', 'adminIntegrationTest', 'admin-fixture', 'parityprobe', 'parityIntegrationTest', 'parity-fixture', 'worldhashprobe',
+                        'nativeoreprobe', 'native-ore-fixture', 'nativeOreIntegrationTest',
+                        'oresource-minerals', 'oresource-advantage', 'ci-fixtures/',
                         'org/junit/', 'org/mockito/', 'net/bytebuddy/',
                         'Mineralogy-1.17.1-5.3.0.jar'
                 ].each { forbidden ->
@@ -276,6 +280,10 @@ tasks.register('verifyReleaseArtifacts') {
                     'public-f net.minecraft.world.level.chunk.ChunkGenerator f_62137_',
                     'public-f net.minecraft.world.level.chunk.ChunkGenerator f_62138_',
                     'public-f net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator f_64317_',
+                    'public net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator f_64318_',
+                    'public net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator m_158466_([DIIII)V',
+                    'public net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator m_158396_(IILnet/minecraft/world/level/ChunkPos;)Lnet/minecraft/world/level/levelgen/Aquifer;',
+                    'public net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator m_158439_(Lnet/minecraft/world/level/levelgen/Beardifier;Lnet/minecraft/world/level/levelgen/Aquifer;Lnet/minecraft/world/level/levelgen/BaseStoneSource;Lnet/minecraft/world/level/levelgen/NoiseModifier;IIID)Lnet/minecraft/world/level/block/state/BlockState;',
                     'public-f net.minecraft.world.level.biome.Biome f_47438_',
                     'public net.minecraft.world.level.biome.Biome f_47437_',
                     'public-f net.minecraft.world.level.levelgen.feature.configurations.SpringConfiguration f_68128_'
@@ -323,9 +331,7 @@ tasks.register('writeReleaseChecksums') {
     group = 'verification'
     dependsOn tasks.named('verifyReleaseArtifacts')
     def outputFile = layout.buildDirectory.file('release/SHA256SUMS')
-    inputs.files(expectedReleaseFiles.map { names ->
-        names.collect { name -> layout.buildDirectory.file("libs/${name}").get().asFile }
-    }).withPropertyName('releaseJars')
+    inputs.files(releaseJar, tasks.named('sourcesJar'), tasks.named('javadocJar'))
     outputs.file(outputFile)
     doLast {
         File output = outputFile.get().asFile
@@ -368,8 +374,7 @@ tasks.register('verifyPreparedReleaseArtifacts') {
             throw new GradleException('preparedReleaseDir is required')
         }
         File prepared = file(preparedReleaseDir.get())
-        // Provider interpolation yields GString values; normalize them before
-        // comparing with real filesystem String names.
+        // Convert interpolated GStrings to Strings before comparing them with filesystem names.
         List<String> expected = expectedReleaseFiles.get()
                 .collect { it.toString() }.sort()
         List<File> jars = (prepared.listFiles() ?: [] as File[])
@@ -402,9 +407,10 @@ tasks.register('verifyPreparedReleaseArtifacts') {
     }
 }
 
-shared.releaseJar = releaseJar
-shared.packagedSurfaceProbeJar = packagedSurfaceProbeJar
-shared.expectedReleaseFiles = expectedReleaseFiles
-shared.preparedReleaseDir = preparedReleaseDir
-shared.documentationFiles = documentationFiles
-shared.assertDocumentationTree = assertDocumentationTree
+
+project.ext.oreSpawnBuild.packagedSurfaceProbeJar = packagedSurfaceProbeJar
+project.ext.oreSpawnBuild.releaseJar = releaseJar
+project.ext.oreSpawnBuild.expectedReleaseFiles = expectedReleaseFiles
+project.ext.oreSpawnBuild.preparedReleaseDir = preparedReleaseDir
+project.ext.oreSpawnBuild.documentationFiles = documentationFiles
+project.ext.oreSpawnBuild.assertDocumentationTree = assertDocumentationTree

@@ -39,6 +39,8 @@ public final class OreSpawnCommands {
 										IntegerArgumentType.getInteger(context, "radius")))))
 				.then(Commands.literal("dump-biomes").requires(source -> source.hasPermission(2))
 						.executes(context -> dumpBiomes(context.getSource()))));
+		zone.moddev.mc.orespawn.commands.admin.AdminCommandRegistration.register(
+				event.getDispatcher());
 	}
 
 	private static int status(net.minecraft.commands.CommandSourceStack source) {

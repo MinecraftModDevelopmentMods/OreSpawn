@@ -158,9 +158,12 @@ def packagedClientProcess = tasks.register('packagedClientProcess', Exec) {
                 "versions/${forgeVersionId}/${forgeVersionId}.json")
         File baseJsonFile = new File(runtime, 'versions/1.17.1/1.17.1.json')
         File baseJar = new File(runtime, 'versions/1.17.1/1.17.1.jar')
-        File nativesDirectory = new File(runtime, "natives/${forgeVersionId}")
+        File assetsDirectory = file(providers.gradleProperty('packagedForgeAssets').orElse(new File(runtime, 'assets').absolutePath).get())
+        File nativesDirectory = [new File(runtime, "natives/${forgeVersionId}"),
+                new File(runtime, 'natives/forge-37.1.1')].find { it.isDirectory() }
+        if (nativesDirectory == null) throw new GradleException('Missing official client native libraries')
         [forgeJsonFile, baseJsonFile, baseJar, new File(runtime, 'libraries'),
-                new File(runtime, 'assets'), nativesDirectory].each {
+                assetsDirectory, nativesDirectory].each {
             if (!it.exists()) throw new GradleException("Incomplete official client runtime: ${it}")
         }
 
@@ -210,7 +213,7 @@ def packagedClientProcess = tasks.register('packagedClientProcess', Exec) {
                 '--username', 'OreSpawnValidation',
                 '--version', (String) forgeJson.id,
                 '--gameDir', packagedClientRunDirectory.absolutePath,
-                '--assetsDir', new File(runtime, 'assets').absolutePath,
+                '--assetsDir', assetsDirectory.absolutePath,
                 '--assetIndex', (String) ((Map) baseJson.assetIndex).id,
                 '--uuid', '00000000-0000-0000-0000-000000000001',
                 '--accessToken', 'validation-token',
@@ -223,6 +226,7 @@ def packagedClientProcess = tasks.register('packagedClientProcess', Exec) {
                 java16Launcher.get().executablePath.asFile.absolutePath,
                 '-Xms512m', '-Xmx2g', '-Dclientprobe.enabled=true',
                 '-Dclientprobe.hidden=true',
+                '-Dclientprobe.vanillaOreSources=true',
                 "-Djava.library.path=${nativesDirectory.absolutePath}",
                 '-Dminecraft.launcher.brand=orespawn-validation',
                 '-Dminecraft.launcher.version=1'
@@ -252,6 +256,8 @@ tasks.register('packagedClientIntegrationTest') {
                 throw new GradleException("Packaged client failed ${key}: ${values}")
             }
         }
+        if (values.getProperty('vanilla_ore_lifecycle_checks') != '6')
+            throw new GradleException('Packaged Show All lifecycle checks are incomplete')
         assertDocumentationTree(new File(packagedClientRunDirectory,
                 'config/orespawn-guide'), documentationFiles(), 'runtime guide export')
         assertRuntimeLogsClean(packagedClientRunDirectory,

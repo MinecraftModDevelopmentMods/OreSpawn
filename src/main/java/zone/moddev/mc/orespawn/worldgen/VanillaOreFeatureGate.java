@@ -99,9 +99,15 @@ public final class VanillaOreFeatureGate {
 			if (!wrapped) {
 				ConfiguredFeature<?, ?> replacement = featureId == null ? null
 						: suppressibleGates.get(featureId);
-				// Reloaded biome features can be inline copies rather than registry entries.
-				// Keep the original delegate and only claim a known vanilla ore family.
-				if (featureId == null && nativeOutput(feature.get()) != null) {
+				// Datapack loading copies configured features on Forge 37. Those
+				// copies have no key in the static registry; retain their actual
+				// delegate and identify only standard, single-output vanilla ores.
+				Block copiedOutput = featureId == null ? ordinaryOutput(feature.get()) : null;
+				if (copiedOutput != null && (nativeOutput(feature.get()) != null
+						|| copiedOutput == net.minecraft.world.level.block.Blocks.GRANITE
+						|| copiedOutput == net.minecraft.world.level.block.Blocks.DIORITE
+						|| copiedOutput == net.minecraft.world.level.block.Blocks.ANDESITE
+                        || copiedOutput == net.minecraft.world.level.block.Blocks.TUFF)) {
 					replacement = SUPPRESSIBLE_FEATURE.configured(new SuppressibleConfig(feature));
 				}
 				if (replacement != null) {
@@ -163,6 +169,27 @@ public final class VanillaOreFeatureGate {
 		}
 		return output;
 	}
+
+	static Block ordinaryOutput(ConfiguredFeature<?, ?> feature) {
+        if (feature.config() instanceof SuppressibleConfig) return ((SuppressibleConfig) feature.config()).nativeOutput;
+        if (feature.feature() instanceof GateFeature) return ((GateFeature) feature.feature()).output;
+        Block output = null;
+        for (ConfiguredFeature<?, ?> child : (Iterable<ConfiguredFeature<?, ?>>) feature.getFeatures()::iterator) {
+            if (child.feature() == Feature.DECORATED) continue;
+            if ((child.feature() != Feature.ORE && child.feature() != Feature.SCATTERED_ORE)
+                    || !(child.config() instanceof OreConfiguration)) return null;
+            OreConfiguration config = (OreConfiguration) child.config();
+            if (config.targetStates.isEmpty()) return null;
+            for (OreConfiguration.TargetBlockState target : config.targetStates) {
+                Block candidate = target.state.getBlock();
+                Block family = vanillaOreFamily(candidate);
+                if (family != null) candidate = family;
+                if (output != null && output != candidate) return null;
+                output = candidate;
+            }
+        }
+        return output;
+    }
 
 	private static Block vanillaOreFamily(Block block) {
 		// Stone and deepslate variants share one managed rule on this target.
@@ -233,12 +260,7 @@ public final class VanillaOreFeatureGate {
 			if (WorldGeologyProfileManager.activeProfile().suppressAllOreFeatures()) {
 				return false;
 			}
-			if (OreSpawnOreGeneration.takesOverVanillaOre(
-					context.level().getLevel().dimension(), output)) {
-				return false;
-			}
-			return original.place(context.level(), context.chunkGenerator(),
-					context.random(), context.origin());
+			return placeNative(context, output, original);
 		}
 	}
 
@@ -252,7 +274,11 @@ public final class VanillaOreFeatureGate {
 
 		SuppressibleConfig(Supplier<ConfiguredFeature<?, ?>> delegate) {
 			this.delegate = delegate;
-			this.nativeOutput = VanillaOreFeatureGate.nativeOutput(delegate.get());
+			this.nativeOutput = VanillaOreFeatureGate.ordinaryOutput(delegate.get());
+		}
+
+		@Override public java.util.stream.Stream<ConfiguredFeature<?, ?>> getFeatures() {
+			return delegate.get().getFeatures();
 		}
 	}
 
@@ -267,10 +293,21 @@ public final class VanillaOreFeatureGate {
 			WorldGeologyProfileManager.resolveFreshPoliciesBeforeGeneration();
 			if (WorldGeologyProfileManager.activeProfile().suppressAllOreFeatures()) return false;
 			Block output = context.config().nativeOutput;
-			if (output != null && OreSpawnOreGeneration.takesOverVanillaOre(
-					context.level().getLevel().dimension(), output)) return false;
-			return context.config().delegate.get().place(context.level(), context.chunkGenerator(),
-					context.random(), context.origin());
+			return placeNative(context, output, context.config().delegate.get());
+		}
+	}
+
+	private static boolean placeNative(FeaturePlaceContext<?> context, Block output,
+			ConfiguredFeature<?, ?> delegate) {
+		net.minecraft.world.level.ChunkPos chunk = DecorationChunks.current(context.level(), context.origin()).getPos();
+		if (output != null && !OreSpawnOreGeneration.allowsVanillaOre(
+				context.level().getLevel().dimension(), output, context.level().getSeed(), chunk.x, chunk.z)) return false;
+		boolean previous = NativeStonePatchContext.enter(
+				NaturalFormations.enabledForPlacement(context.level().getLevel()), output);
+		try {
+			return delegate.place(context.level(), context.chunkGenerator(), context.random(), context.origin());
+		} finally {
+			NativeStonePatchContext.restore(previous);
 		}
 	}
 

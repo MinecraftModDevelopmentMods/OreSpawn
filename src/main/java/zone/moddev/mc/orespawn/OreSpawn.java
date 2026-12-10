@@ -58,6 +58,7 @@ public class OreSpawn {
 		FMLJavaModLoadingContext.get().getModEventBus().addListener(this::processInterMod);
 		FMLJavaModLoadingContext.get().getModEventBus().addListener(this::loadComplete);
 		MinecraftForge.EVENT_BUS.addListener(StoneReplacer::onBiomeLoading);
+        MinecraftForge.EVENT_BUS.addListener(zone.moddev.mc.orespawn.worldgen.AquiferMaterialSubstitution::onBiomeLoading);
 		MinecraftForge.EVENT_BUS.addListener(OreSpawnOreGeneration::onBiomeLoading);
 		MinecraftForge.EVENT_BUS.addListener(FluidDepositFeature::onBiomeLoading);
 		MinecraftForge.EVENT_BUS.addListener(FlatBedrockFeature::onBiomeLoading);
@@ -72,6 +73,12 @@ public class OreSpawn {
 		MinecraftForge.EVENT_BUS.addListener(OreRetrogenManager::onChunkSave);
 		MinecraftForge.EVENT_BUS.addListener(OreRetrogenManager::onServerTick);
 		MinecraftForge.EVENT_BUS.addListener(OreSpawnCommands::register);
+		MinecraftForge.EVENT_BUS.addListener(zone.moddev.mc.orespawn.commands.admin.AdminCommandRegistration::tick);
+		MinecraftForge.EVENT_BUS.addListener(zone.moddev.mc.orespawn.commands.admin.AdminCommandRegistration::unload);
+		MinecraftForge.EVENT_BUS.addListener(zone.moddev.mc.orespawn.commands.admin.AdminCommandRegistration::stopped);
+		MinecraftForge.EVENT_BUS.addListener(zone.moddev.mc.orespawn.commands.admin.AdminLighting::onSave);
+		MinecraftForge.EVENT_BUS.addListener(zone.moddev.mc.orespawn.commands.admin.AdminLighting::onLoad);
+		MinecraftForge.EVENT_BUS.addListener(zone.moddev.mc.orespawn.commands.admin.AdminLighting::onChunkAvailable);
 		WorldgenBenchmark.register();
 	}
 
@@ -94,7 +101,7 @@ public class OreSpawn {
 		// Files are authoritative, so scan them before accepting API submissions.
 		WorldgenIntegrationManager.initialize();
 		WorldgenIntegrationManager.processImcMessages();
-		GeomeConfig.bake();
+		GeomeConfig.bakeBeforeLoadComplete();
 		OreSpawnOreGeneration.refreshWorldConfig();
 		FlatBedrockFeature.refreshWorldConfig();
 		OreRetrogenManager.refreshWorldConfig();
@@ -103,10 +110,11 @@ public class OreSpawn {
 	private void setup(final FMLCommonSetupEvent event) {
 		OreSpawnConfig.bake();
 		WorldgenIntegrationManager.initialize();
-		GeomeConfig.bake();
+		GeomeConfig.bakeBeforeLoadComplete();
 		logGeomeSampler();
 		event.enqueueWork(() -> {
 			BiomeWorldgenBootstrap.registerCodecs();
+            zone.moddev.mc.orespawn.worldgen.AquiferMaterialSubstitution.register();
 			DocumentationExporter.exportBundledGuide();
 			StoneReplacer.registerConfiguredFeature();
 			OreSpawnOreGeneration.registerConfiguredFeatures();

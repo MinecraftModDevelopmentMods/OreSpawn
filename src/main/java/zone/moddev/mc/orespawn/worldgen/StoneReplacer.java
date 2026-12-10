@@ -118,6 +118,7 @@ public class StoneReplacer extends Feature<NoneFeatureConfiguration> {
 			geology.legacy.replaceStoneInChunk(world, chunk, terrain);
 		} else {
 			geology.sky.replaceStoneInChunk(world, chunk, terrain);
+			NaturalFormations.apply(world, chunk, terrain);
 		}
 		return true;
 	}
@@ -134,7 +135,8 @@ public class StoneReplacer extends Feature<NoneFeatureConfiguration> {
 				return true;
 			}
 		}
-		return false;
+		// Datapack loading copies configured features, so registry identity alone is not enough.
+		return NativeStonePatchContext.isStonePatch(VanillaOreFeatureGate.ordinaryOutput(feature.get()));
 	}
 
 	private CachedGeology geology(net.minecraft.resources.ResourceKey<Level> dimension, long seed,

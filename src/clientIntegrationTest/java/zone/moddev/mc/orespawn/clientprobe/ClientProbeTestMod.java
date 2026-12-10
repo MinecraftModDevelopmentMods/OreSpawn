@@ -40,7 +40,7 @@ import net.minecraftforge.event.TickEvent;
 import zone.moddev.mc.orespawn.client.OreSpawnWorldSettingsScreen;
 import zone.moddev.mc.orespawn.worldgen.WorldGeologyProfile;
 
-/** Build-only isolated client probe. It is compiled and packaged outside every release artifact. */
+/** Walks through the editors and a fresh/save/reload cycle; never shipped with OreSpawn. */
 @Mod(ClientProbeTestMod.MODID)
 @Mod.EventBusSubscriber(modid = ClientProbeTestMod.MODID, value = Dist.CLIENT)
 public final class ClientProbeTestMod {
@@ -148,6 +148,7 @@ public final class ClientProbeTestMod {
 				case 2:
 					if (minecraft.screen instanceof OreSpawnWorldSettingsScreen && editorFrames >= 2) {
 						worldSettingsOpened = true;
+						VanillaOreClientProbe.verify(minecraft, "before_world");
 						if (Boolean.getBoolean("clientprobe.oreSources")) {
 							SharedOreClientProbe.verify();
 						}
@@ -198,6 +199,7 @@ public final class ClientProbeTestMod {
 					break;
 				case 7:
 					if (minecraft.level == null && !minecraft.hasSingleplayerServer() && stateTicks >= 20) {
+						VanillaOreClientProbe.verify(minecraft, "after_world");
 						minecraft.loadLevel(WORLD_DIRECTORY);
 						nextState(8);
 					}
@@ -211,6 +213,7 @@ public final class ClientProbeTestMod {
 					break;
 				case 9:
 					if (minecraft.level == null && !minecraft.hasSingleplayerServer()) {
+						VanillaOreClientProbe.verify(minecraft, "after_reload");
 						writeMarker();
 						minecraft.stop();
 						nextState(10);
@@ -472,6 +475,9 @@ public final class ClientProbeTestMod {
 	private void writeMarker() throws IOException {
 		Properties values = new Properties();
 		values.setProperty("world_settings_opened", Boolean.toString(worldSettingsOpened));
+		values.setProperty("vanilla_ore_lifecycle_checks", Integer.toString(VanillaOreClientProbe.checks));
+		if (Boolean.getBoolean("clientprobe.vanillaOreSources") && VanillaOreClientProbe.checks != 6)
+			throw new IllegalStateException("Missing vanilla Ore Sources lifecycle checks");
 		values.setProperty("long_editor_roundtrip", Boolean.toString(longEditorRoundTrip));
 		values.setProperty("editor_routes", Integer.toString(editorRoutes.size()));
 		values.setProperty("editor_classes", editorRoutes.toString());

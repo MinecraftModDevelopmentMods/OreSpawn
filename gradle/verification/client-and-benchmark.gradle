@@ -20,6 +20,8 @@ tasks.register('clientIntegrationTestModJar', Jar) {
 }
 def packagedClientProbeJar = renamer.classes(tasks.named('clientIntegrationTestModJar', Jar)) {
     map.from minecraft.dependency.toSrgFile
+    // Resolve inherited Minecraft methods on OreSpawn's editor widgets as well.
+    libraries.from sourceSets.main.compileClasspath, tasks.named('jar', Jar).flatMap { it.archiveFile }
     output = layout.buildDirectory.file('client-integration-fixture/clientprobe-reobf.jar')
 }
 
