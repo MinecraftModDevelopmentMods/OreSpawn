@@ -1,10 +1,5 @@
 {
   "pack": {
-    "description": "OreSpawn client qualification fixture",
-    "max_format": 94,
-    "min_format": [
-      94,
-      1
-    ]
+    "description": "OreSpawn client qualification fixture"
   }
 }

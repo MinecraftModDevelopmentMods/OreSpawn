@@ -48,6 +48,16 @@ class OreSpawnScreenLayoutTest {
 	}
 
 	@Test
+	void everyBiomeStatusCaptionHasAnOpaqueColor() throws ReflectiveOperationException {
+		java.lang.reflect.Method color = BiomeWorldMaterialsScreen.class
+				.getDeclaredMethod("statusColor", BiomeDirectoryModel.Status.class);
+		color.setAccessible(true);
+		for (BiomeDirectoryModel.Status status : BiomeDirectoryModel.Status.values()) {
+			assertEquals(255, ((Integer) color.invoke(null, status)) >>> 24, status.name());
+		}
+	}
+
+	@Test
 	void compactMainRowsStayAboveFooter() {
 		assertRowsClearFooter(240);
 	}

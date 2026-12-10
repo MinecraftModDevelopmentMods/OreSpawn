@@ -1,10 +1,5 @@
 {
   "pack": {
-    "description": "OreSpawn provider-surface integration fixtures",
-    "max_format": 94,
-    "min_format": [
-      94,
-      1
-    ]
+    "description": "OreSpawn provider-surface integration fixtures"
   }
 }

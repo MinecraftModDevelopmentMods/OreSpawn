@@ -1,3 +1,15 @@
+Version 4.1.1.121112
+
+* Keep weighted ore mixtures working below Y=0 when no deep override is set.
+  Keep explicit deep settings and unrelated ore placement sequences unchanged.
+
+* Keep saved ore settings when a provider renames a recognised rule. Add the
+  matching modern rule as a disabled alternative rather than another ore pass.
+
+* Let NeoForge choose the correct resource and data pack formats, removing the
+  incorrect compatibility label on the mod's resources.
+* Keep the selected biome's status caption visible.
+
 Version 4.1.0.121112
 
 * Keep compact-list text, scrollbar arrows and editor labels visible on 1.21.11.
