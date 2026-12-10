@@ -26,7 +26,7 @@ tasks.named('assemble') {
 tasks.register('verifyReleaseConfiguration') {
     group = 'verification'
     doLast {
-        if (project.mod_version != '4.1.0.2603002'
+        if (project.mod_version != '4.1.1.2603002'
                 || project.mod_group_id != expectedMavenGroup
                 || project.minecraft_version != '26.3'
                 || project.neo_version != '26.3.0.1-beta') {
@@ -39,9 +39,9 @@ tasks.register('verifyReleaseConfiguration') {
             throw new GradleException('Unexpected dispatcher or Java target metadata')
         }
         List<String> expectedPublicArtifacts = [
-                'OreSpawn-4.1.0.2603002.jar',
-                'OreSpawn-4.1.0.2603002-sources.jar',
-                'OreSpawn-4.1.0.2603002-javadoc.jar'
+                'OreSpawn-4.1.1.2603002.jar',
+                'OreSpawn-4.1.1.2603002-sources.jar',
+                'OreSpawn-4.1.1.2603002-javadoc.jar'
         ]
         if (base.archivesName.get() != expectedMavenArtifact
                 || expectedReleaseFiles.get().collect { it.toString() } != expectedPublicArtifacts) {
