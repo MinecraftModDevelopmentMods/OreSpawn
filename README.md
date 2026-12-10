@@ -14,6 +14,10 @@ Its OS3 compatibility layer preserves ranged legacy block budgets, exclusive
 legacy height ceilings, and the historical "all dimensions except Nether and
 End" policy used by mods such as Base Metals.
 
+Recognised provider rule renames keep the saved ore settings and add the modern
+rule as a disabled, editable alternative, avoiding an extra generation pass.
+See [retained provider rules](docs/MIGRATION.md#retained-provider-rules).
+
 This is not the unrelated mod that adds mobs and dimensions under the same
 name.
 
@@ -102,13 +106,13 @@ exported to `config/orespawn-guide/` without overwriting existing files.
 
 ## Building
 
-This branch builds target-qualified version `4.1.0.2601022`: the OreSpawn 4.1
+This branch builds target-qualified version `4.1.1.2601022`: the OreSpawn 4.1
 feature set for Minecraft 26.1.2 and NeoForge.
 
 The mod includes both resources (format 84) and data (format 101.1), so its
 shared pack metadata covers both formats.
 
-OreSpawn 4.1.0.2601022 uses NeoGradle 7.1.38 and Gradle 9.2.1. Use exact
+OreSpawn 4.1.1.2601022 uses NeoGradle 7.1.38 and Gradle 9.2.1. Use exact
 Temurin 25.0.3+9 from the repository root:
 
 ```powershell
@@ -133,7 +137,7 @@ Use `runClient` or `runTestOreSourcesClient` from Eclipse's Gradle Tasks view.
 NeoGradle does not need ForgeGradle's `genEclipseRuns` task or standalone
 `.launch` files.
 
-The audited public outputs are `OreSpawn-4.1.0.2601022.jar`, its sources jar,
+The audited public outputs are `OreSpawn-4.1.1.2601022.jar`, its sources jar,
 and its Javadoc jar. CI additionally proves a cache-cold NeoGradle bootstrap
 and a same-cache offline rerun.
 
