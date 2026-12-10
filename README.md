@@ -22,7 +22,7 @@ a second generation pass for the same deposit.
 This is not the unrelated mod that adds mobs and dimensions under the same
 name.
 
-This branch builds target-qualified version `4.1.1.2601021`: the OreSpawn 4.1
+This branch builds target-qualified version `4.1.2.2601021`: the OreSpawn 4.1
 feature set for Minecraft 26.1.2 and Forge. See the
 [versioning policy](docs/VERSIONS.md) for the encoding and release convention.
 
