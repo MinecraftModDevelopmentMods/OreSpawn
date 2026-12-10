@@ -1,3 +1,8 @@
+Version 4.1.2.2601021
+
+* Keep weighted ore mixtures working below Y=0 when no deep override is set.
+  Keep explicit deep settings and unrelated ore placement sequences unchanged.
+
 Version 4.1.1.2601021
 
 * Stop recognised ore-rule renames from adding a second generation pass to existing profiles.
