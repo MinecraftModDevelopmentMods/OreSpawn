@@ -21,7 +21,7 @@ See [retained provider rules](docs/MIGRATION.md#retained-provider-rules).
 This is not the unrelated mod that adds mobs and dimensions under the same
 name.
 
-This branch builds target-qualified version `4.1.1.2603001`: the OreSpawn 4.1
+This branch builds target-qualified version `4.1.2.2603001`: the OreSpawn 4.1
 feature set for Minecraft 26.3 and Forge. See the
 [versioning policy](docs/VERSIONS.md) for the encoding and release convention.
 
