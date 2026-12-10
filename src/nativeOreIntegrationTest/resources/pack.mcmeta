@@ -1,1 +1,5 @@
-{"pack":{"max_format":94,"min_format":[94,1],"description":"OreSpawn native ore test fixture"}}
+{
+  "pack": {
+    "description": "OreSpawn native ore test fixture"
+  }
+}

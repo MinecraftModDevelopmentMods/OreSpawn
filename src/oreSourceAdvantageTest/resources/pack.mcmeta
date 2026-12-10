@@ -1,7 +1,5 @@
 {
   "pack": {
-    "description": "Test-only Advantage OreSpawn fixture",
-    "max_format": 94,
-    "min_format": [94, 1]
+    "description": "Test-only Advantage OreSpawn fixture"
   }
 }

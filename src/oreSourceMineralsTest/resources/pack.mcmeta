@@ -1,7 +1,5 @@
 {
   "pack": {
-    "description": "Test-only Base Minerals OreSpawn fixture",
-    "max_format": 94,
-    "min_format": [94, 1]
+    "description": "Test-only Base Minerals OreSpawn fixture"
   }
 }

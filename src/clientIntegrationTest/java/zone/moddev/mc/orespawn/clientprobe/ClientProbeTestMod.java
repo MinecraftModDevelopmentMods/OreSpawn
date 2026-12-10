@@ -130,6 +130,7 @@ public final class ClientProbeTestMod {
 				case 2:
 					if (minecraft.screen instanceof CreateWorldScreen && stateTicks >= 2) {
 						CreateWorldScreen creation = (CreateWorldScreen) minecraft.screen;
+						verifyOreSpawnPack(minecraft);
 						creationBiomeCount = creation.getUiState().getSettings()
 								.worldgenLoadContext().lookupOrThrow(Registries.BIOME).size();
 						// NeoForge exposes these biomes through the creation registry, not a static registry.
@@ -251,6 +252,23 @@ public final class ClientProbeTestMod {
 		} catch (RuntimeException | IOException failure) {
 			fail(minecraft, failure.toString());
 		}
+	}
+
+	private static void verifyOreSpawnPack(Minecraft minecraft) {
+		var packs = new java.util.ArrayDeque<>(minecraft.getResourcePackRepository().getAvailablePacks());
+		boolean found = false;
+		while (!packs.isEmpty()) {
+			var pack = packs.removeFirst();
+			if (pack.getId().equals("mod/orespawn")) {
+				if (pack.getCompatibility() != net.minecraft.server.packs.repository.PackCompatibility.COMPATIBLE) {
+					throw new IllegalStateException("OreSpawn resources have an incompatible pack label");
+				}
+				found = true;
+			}
+			packs.addAll(pack.getChildren());
+		}
+		if (!found) throw new IllegalStateException("OreSpawn resources are missing from the pack repository");
+		System.out.println("ORESPAWN_PACK_COMPATIBILITY_PASS native_repository=true");
 	}
 
 	private Button nextNavigationButton(CreateWorldScreen root) {

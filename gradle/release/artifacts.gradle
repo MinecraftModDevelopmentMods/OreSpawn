@@ -48,7 +48,7 @@ tasks.named('assemble') {
 tasks.register('verifyReleaseConfiguration') {
     group = 'verification'
     doLast {
-        if (project.mod_version != '4.1.0.121112'
+        if (project.mod_version != '4.1.1.121112'
                 || project.mod_group_id != expectedMavenGroup
                 || project.minecraft_version != '1.21.11'
                 || project.neo_version != '21.11.45') {
@@ -61,9 +61,9 @@ tasks.register('verifyReleaseConfiguration') {
             throw new GradleException('Unexpected dispatcher or Java target metadata')
         }
         List<String> expectedPublicArtifacts = [
-                'OreSpawn-4.1.0.121112.jar',
-                'OreSpawn-4.1.0.121112-sources.jar',
-                'OreSpawn-4.1.0.121112-javadoc.jar'
+                'OreSpawn-4.1.1.121112.jar',
+                'OreSpawn-4.1.1.121112-sources.jar',
+                'OreSpawn-4.1.1.121112-javadoc.jar'
         ]
         if (base.archivesName.get() != expectedMavenArtifact
                 || expectedReleaseFiles.get().collect { it.toString() } != expectedPublicArtifacts) {
@@ -208,6 +208,11 @@ tasks.register('verifyReleaseArtifacts') {
                     || !metadata.contains("version=\"${project.version}\"")
                     || !metadata.contains('versionRange="[21.11.45,21.12)"')) {
                 throw new GradleException('Packaged NeoForge metadata is incorrect')
+            }
+            def pack = new groovy.json.JsonSlurper().parse(
+                    zip.getInputStream(zip.getEntry('pack.mcmeta'))).pack
+            if (pack.keySet() != ['description'].toSet()) {
+                throw new GradleException('Built-in mod packs must let NeoForge supply each pack type\'s format')
             }
             String transformer = zip.getInputStream(zip.getEntry('META-INF/accesstransformer.cfg'))
                     .getText(StandardCharsets.UTF_8.name())
