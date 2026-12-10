@@ -19,10 +19,14 @@ Its OS3 compatibility layer preserves ranged legacy block budgets, exclusive
 legacy height ceilings, and the historical "all dimensions except Nether and
 End" policy used by mods such as Base Metals.
 
+Recognised provider rule renames keep the saved ore settings and add the modern
+rule as a disabled, editable alternative, avoiding an extra generation pass.
+See [retained provider rules](docs/MIGRATION.md#retained-provider-rules).
+
 This is not the unrelated mod that adds mobs and dimensions under the same
 name.
 
-This branch builds target-qualified version `4.1.0.121011`: the OreSpawn 4.1
+This branch builds target-qualified version `4.1.1.121011`: the OreSpawn 4.1
 feature set for Minecraft 1.21.1 and Forge. See the
 [versioning policy](docs/VERSIONS.md) for the encoding and release convention.
 
