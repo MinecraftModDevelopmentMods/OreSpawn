@@ -96,6 +96,7 @@ final class BiomeWorldgenManager {
 
 	static synchronized void clear() {
 		BiomeFeatureInstaller.restoreAll();
+		AquiferMaterialSubstitution.clear();
 		for (Entry<NoiseBasedChunkGenerator, BlockState> entry : ORIGINAL_DEFAULT_FLUIDS.entrySet()) {
 			entry.getKey().defaultFluid = entry.getValue();
 		}
@@ -296,10 +297,7 @@ final class BiomeWorldgenManager {
 		ChunkGenerator raw = level.getChunkSource().getGenerator();
 		if (!(raw instanceof NoiseBasedChunkGenerator)) return;
 		NoiseBasedChunkGenerator generator = (NoiseBasedChunkGenerator) raw;
-		BlockState original = ORIGINAL_DEFAULT_FLUIDS.computeIfAbsent(generator,
-				ignored -> generator.defaultFluid);
-		generator.defaultFluid = materials != null && materials.defaultFluid != null
-				? materials.defaultFluid : original;
+		AquiferMaterialSubstitution.configure(level, materials == null ? null : materials.defaultFluid);
 		if (materials != null && materials.deepFluid != null
 				&& !materials.deepFluid.equals(generator.defaultFluid)
 				&& materials.deepFluidMaxY >= level.getMinBuildHeight()

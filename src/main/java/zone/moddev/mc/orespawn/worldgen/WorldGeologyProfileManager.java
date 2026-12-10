@@ -20,7 +20,6 @@ import com.google.gson.JsonParser;
 import com.google.gson.JsonSyntaxException;
 import zone.moddev.mc.orespawn.OreSpawnConfig;
 import zone.moddev.mc.orespawn.OreSpawnConfig.GeologyMode;
-import zone.moddev.mc.orespawn.api.OreSpawnOreIntegration;
 import zone.moddev.mc.orespawn.integration.WorldgenIntegrationManager;
 
 import net.minecraft.core.Registry;
@@ -47,6 +46,7 @@ public final class WorldGeologyProfileManager {
 	private static volatile MinecraftServer activeServer;
 	private static final Map<String, String> deferredFreshPolicies = new LinkedHashMap<>();
 	private static volatile boolean freshPolicyDiscoveryPending;
+	private static volatile boolean tagRulesPending;
 
 	private WorldGeologyProfileManager() {
 		throw new IllegalAccessError("Not an instantiable class");
@@ -112,9 +112,9 @@ public final class WorldGeologyProfileManager {
 				.resolve("serverconfig").resolve(PROFILE_FILE_NAME);
 		WorldGeologyProfile profile = readProfile(profilePath, globalProfile());
 		JsonObject merged = profile.rootCopy();
-		boolean changed = OreSpawnOreIntegration.mergeProviderOres(merged);
+		boolean changed = WorldgenIntegrationManager.mergeSavedProviderDefinitions(merged);
 		changed |= OreSourcePolicies.initialize(merged, true);
-		if (changed) {
+		if (changed && preserveBeforeLegacyOreRepair(profilePath, profile, merged)) {
 			profile = profile.withRoot(merged);
 			writeProfile(profilePath, profile);
 		}
@@ -125,6 +125,7 @@ public final class WorldGeologyProfileManager {
 
 	public static void onServerAboutToStart(FMLServerAboutToStartEvent event) {
 		activeServer = event.getServer();
+		tagRulesPending = true;
 		deferredFreshPolicies.clear();
 		freshPolicyDiscoveryPending = false;
 		BiomeTypeCompatibility.useRegistry(event.getServer().registryAccess()
@@ -140,9 +141,9 @@ public final class WorldGeologyProfileManager {
 			profile = readProfile(profilePath, fallback);
 			JsonObject merged = profile.rootCopy();
 			String beforeMerge = merged.toString();
-			OreSpawnOreIntegration.mergeProviderOres(merged);
+			WorldgenIntegrationManager.mergeSavedProviderDefinitions(merged);
 			OreSourcePolicies.initialize(merged, true);
-			if (!beforeMerge.equals(merged.toString())) {
+			if (!beforeMerge.equals(merged.toString()) && preserveBeforeLegacyOreRepair(profilePath, profile, merged)) {
 				profile = profile.withRoot(merged);
 				writeProfile(profilePath, profile);
 				LOGGER.info("Merged new OreSpawn worldgen-provider definitions into '{}'", profilePath);
@@ -178,7 +179,7 @@ public final class WorldGeologyProfileManager {
 					profilePath, source);
 		}
 
-		activateProfile(profile);
+		activateProfile(profile, true);
 		BiomeWorldgenManager.apply(event.getServer(), profile);
 		LOGGER.info("Activated OreSpawn world geology profile: mode={}, formations={}, horizontal={}, thickness={}, waviness={}, edge={}, continuity={}, fluidDeposits={}/{}",
 				profile.geologyMode(), profile.algorithm().configName(), profile.horizontalSize().configName(),
@@ -220,6 +221,16 @@ public final class WorldGeologyProfileManager {
 	public static void resolveFreshPoliciesBeforeGeneration() {
 		if (freshPolicyDiscoveryPending) resolveFreshPoliciesOnce();
 	}
+
+	private static synchronized void resolveTagRulesBeforeGeneration() {
+		if (!tagRulesPending) return;
+		// World tags are now available, before biome feature lists or spawn chunks are prepared.
+		tagRulesPending = false;
+		OreSpawnOreGeneration.refreshTagOnlyWorldConfig();
+		FluidDepositFeature.refreshTagOnlyWorldConfig();
+	}
+
+	static boolean worldTagsPending() { return tagRulesPending; }
 
 	private static synchronized void resolveFreshPoliciesOnce() {
 		if (!freshPolicyDiscoveryPending || activeServer == null) return;
@@ -270,14 +281,19 @@ public final class WorldGeologyProfileManager {
 			boolean generatedWorld) {
 		JsonObject initialized = profile.rootCopy();
 		// A world with generated chunks keeps its original ore budgets on upgrade.
-		if (generatedWorld) initialized.remove(OreSourcePolicies.SECTION);
+		if (generatedWorld) {
+			initialized.remove(OreSourcePolicies.SECTION);
+			initialized.remove(NaturalFormations.SECTION);
+		}
 		OreSourcePolicies.initialize(initialized, generatedWorld);
 		return profile.withRoot(initialized);
 	}
 
 	public static void onServerStopped(FMLServerStoppedEvent event) {
+		NativeStonePatchContext.clear();
 		deferredFreshPolicies.clear();
 		freshPolicyDiscoveryPending = false;
+        tagRulesPending = false;
 		activeServer = null;
 		activeProfile = null;
 		BiomeTypeCompatibility.clearRegistry();
@@ -294,16 +310,23 @@ public final class WorldGeologyProfileManager {
 		if (!(event.getWorld() instanceof ServerLevel)) return;
 		WorldGeologyProfile profile = activeProfile;
 		if (profile != null) {
+            resolveFreshPoliciesBeforeGeneration();
+            resolveTagRulesBeforeGeneration();
 			BiomeWorldgenManager.apply((ServerLevel) event.getWorld(), profile);
 		}
 	}
 
 	static void applyBenchmarkProfile(WorldGeologyProfile profile) {
-		activateProfile(profile);
+		activateProfile(profile, tagRulesPending);
 	}
 
 	private static void activateProfile(WorldGeologyProfile profile) {
+		activateProfile(profile, false);
+	}
+
+	private static void activateProfile(WorldGeologyProfile profile, boolean deferTags) {
 		activeProfile = profile;
+		tagRulesPending = deferTags;
 		GeomeConfig.applyWorldProfile(profile);
 		StoneReplacer.refreshWorldConfig();
 		OreSpawnOreGeneration.refreshWorldConfig();
@@ -395,6 +418,25 @@ public final class WorldGeologyProfileManager {
 			LOGGER.warn("Could not read OreSpawn world geology profile '{}'; using instance settings", path, e);
 			return fallback;
 		}
+	}
+
+	private static boolean preserveBeforeLegacyOreRepair(Path path, WorldGeologyProfile before, JsonObject merged) {
+		JsonElement priorOres = before.rootCopy().get("ores");
+		if (priorOres == null || !priorOres.isJsonObject() || !Files.isRegularFile(path)) return true;
+		JsonObject original = priorOres.getAsJsonObject();
+		JsonObject current = merged.getAsJsonObject("ores");
+		for (java.util.Map.Entry<String, JsonElement> rule : original.entrySet()) {
+			if (current != null && current.has(rule.getKey())) continue;
+			Path backup = path.resolveSibling("orespawn-worldgen.pre-legacy-ore-repair.bak");
+			try {
+				if (!Files.exists(backup)) Files.copy(path, backup);
+				return true;
+			} catch (IOException e) {
+				LOGGER.warn("Could not back up '{}'; legacy ore repair was not applied", path, e);
+				return false;
+			}
+		}
+		return true;
 	}
 
 	private static boolean preserveBeforeOreDefaultsRefresh(Path path) {

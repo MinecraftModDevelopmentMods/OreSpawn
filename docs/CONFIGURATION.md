@@ -9,6 +9,9 @@ OreSpawn uses three JSON contracts:
 | `config/<modid>-orespawn.json` | 5 | Optional authoritative provider override |
 
 A provider may package schema 5 at `data/<modid>/orespawn/provider.json`.
+Providers that declare `rock_formations` use schema 6; all existing schemas
+remain supported. Formation materials use flattened block IDs and optional
+exact `properties`, not numeric metadata.
 Legacy provider schemas 1-4 remain accepted. Fluid deposits require schema 3;
 biome palettes and dimension materials require schema 4. Explicit ore material
 and placement-channel IDs require schema 5.
@@ -173,6 +176,17 @@ An ore has `enabled`, one output `block` or weighted `outputs`, and at least one
 entry in `dimensions` or `dimension_selectors`. Optional fields include `native_generation`,
 `suppress_vanilla`, `retrogen`, `deep_output`, and `deep_output_max_y`.
 
+`outputs` entries can use blocks from different mods. Their weights are relative;
+each entry's optional `min_y` and `max_y` are inclusive. With neither deep field
+set, the eligible mixture is used at negative heights too. If no output is
+eligible, the main `block` remains the fallback.
+
+An explicit `deep_output` takes precedence over that mixture at or below
+`deep_output_max_y` (default -1). Setting only the cutoff deliberately uses the
+main `block` below it. To use the mixture throughout a rule's height range,
+leave both deep fields out. This does not rewrite existing chunks or start
+retrogen.
+
 Each enabled ore dimension uses:
 
 | Field | Range/default | Meaning |
@@ -192,6 +206,9 @@ Each enabled ore dimension uses:
 | `placement_channel` | registry ID | Independent placement budget shared by equivalent ores in consolidated modes |
 
 At least one of `host_families`, `host_blocks`, or `host_tags` must be present.
+On 1.17.1, plain stone, granite, diorite, and andesite are separate block
+IDs. Use `host_blocks: ["minecraft:stone"]` for plain stone only; no
+pre-flattening metadata is needed.
 Hosts may be plain registry IDs or weighted objects such as
 `{"tag":"minecraft:stone_ore_replaceables","weight":0.75}`. Optional
 `geomes`, biome include/exclude IDs, and biome-dictionary include/exclude arrays
@@ -271,3 +288,6 @@ ordinary solid blocks, and hostless rules are rejected before generation.
 Copying a world's `serverconfig/orespawn-worldgen.json` to the same location in
 a dedicated server world reproduces its choices when the same referenced mods,
 blocks, biomes, dimensions, and tags are installed.
+See [Natural formations](ROCK_FORMATIONS.md) for substrate bodies and
+[Admin tools](ADMIN_TOOLS.md) for measured distribution reports. Neither
+changes existing terrain merely by installing this update.

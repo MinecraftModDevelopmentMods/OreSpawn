@@ -58,6 +58,7 @@ public final class FluidDepositFeature extends Feature<NoneFeatureConfiguration>
 	private static final Object CLASSIFIER_LOCK = new Object();
 
 	private static ConfiguredFeature<?, ?> configuredFeature;
+    private static Map<String, BakedDeposit> resolvedHostRules = Collections.emptyMap();
 	private static volatile Map<ResourceKey<Level>, BakedDeposit[]> depositsByDimension = EMPTY_DIMENSIONS;
 	private static volatile Map<ResourceKey<Level>, BakedGeomeConfig> geomeConfigs = Collections.emptyMap();
 	private static volatile Map<ResourceKey<Level>, GeomeGeology> classifiers = Collections.emptyMap();
@@ -78,9 +79,15 @@ public final class FluidDepositFeature extends Feature<NoneFeatureConfiguration>
 		refreshWorldConfig();
 	}
 
-	public static void refreshWorldConfig() {
+	public static void refreshWorldConfig() { refreshWorldConfig(Collections.emptyMap()); }
+
+    static void refreshTagOnlyWorldConfig() { refreshWorldConfig(resolvedHostRules); }
+
+    private static void refreshWorldConfig(Map<String, BakedDeposit> previous) {
 		JsonObject profile = WorldGeologyProfileManager.activeProfile().rootCopy();
-		depositsByDimension = bakeDeposits(profile);
+		Map<String, BakedDeposit> resolved = new HashMap<>();
+        depositsByDimension = bakeDeposits(profile, previous, resolved);
+        resolvedHostRules = resolved;
 		Map<ResourceKey<Level>, BakedGeomeConfig> configs = new HashMap<>();
 		for (ResourceKey<Level> dimension : depositsByDimension.keySet()) {
 			BakedGeomeConfig config = Level.OVERWORLD.equals(dimension)
@@ -319,7 +326,8 @@ public final class FluidDepositFeature extends Feature<NoneFeatureConfiguration>
 				|| (state.getMaterial().blocksMotion() && state.getFluidState().isEmpty());
 	}
 
-	private static Map<ResourceKey<Level>, BakedDeposit[]> bakeDeposits(JsonObject profile) {
+	private static Map<ResourceKey<Level>, BakedDeposit[]> bakeDeposits(JsonObject profile,
+            Map<String, BakedDeposit> previous, Map<String, BakedDeposit> resolved) {
 		if (!bool(profile, "place_fluid_deposits", true)
 				|| !profile.has("fluid_deposits") || !profile.get("fluid_deposits").isJsonObject()) {
 			return EMPTY_DIMENSIONS;
@@ -347,10 +355,16 @@ public final class FluidDepositFeature extends Feature<NoneFeatureConfiguration>
 				ResourceKey<Level> dimension = ResourceKey.create(Registry.DIMENSION_REGISTRY, dimensionId);
 				BakedGeomeConfig config = Level.OVERWORLD.equals(dimension)
 						? GeomeConfig.baked() : GeomeConfig.baked(dimension);
-				BakedDeposit baked = bakeDeposit(output.defaultBlockState(), rule, config,
-						resolvedTags);
+				String key = depositEntry.getKey() + "|" + dimensionId;
+                BakedDeposit baked = previous.get(key);
+                Set<Block> explicitHosts = Collections.newSetFromMap(new IdentityHashMap<Block, Boolean>());
+                addBlocks(explicitHosts, rule.get("host_blocks"));
+                // Retry tag-only hosts without expanding an already working block/family rule.
+                if (baked == null || (baked.familyMask == 0 && explicitHosts.isEmpty()))
+                    baked = bakeDeposit(output.defaultBlockState(), rule, config, resolvedTags);
 				if (baked != null) {
-					grouped.computeIfAbsent(dimension, ignored -> new ArrayList<>()).add(baked);
+					resolved.put(key, baked);
+                    grouped.computeIfAbsent(dimension, ignored -> new ArrayList<>()).add(baked);
 				} else {
 					LOGGER.warn("Ignoring invalid fluid deposit '{}' in '{}'",
 							depositEntry.getKey(), dimensionEntry.getKey());
