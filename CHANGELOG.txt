@@ -1,3 +1,11 @@
+Version 4.1.2.121012
+
+* Keep weighted ore mixtures working below Y=0 when no deep override is set.
+  Keep explicit deep settings and unrelated ore placement sequences unchanged.
+
+* Keep completed retrogen marked through later saves and restarts, even while
+  retrogen is off. Do not mark chunks with a revision they have not processed.
+
 Version 4.1.1.121012
 
 * Use each dimension's actual height for rock strata, including deeper and
