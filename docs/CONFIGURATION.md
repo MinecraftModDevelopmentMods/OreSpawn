@@ -196,6 +196,17 @@ An ore has `enabled`, one output `block` or weighted `outputs`, and at least one
 entry in `dimensions` or `dimension_selectors`. Optional fields include `native_generation`,
 `suppress_vanilla`, `retrogen`, `deep_output`, and `deep_output_max_y`.
 
+`outputs` entries can use blocks from different mods. Their weights are relative;
+each entry's optional `min_y` and `max_y` are inclusive. With neither deep field
+set, the eligible mixture is used at negative heights too. If no output is
+eligible, the main `block` remains the fallback.
+
+An explicit `deep_output` takes precedence over that mixture at or below
+`deep_output_max_y` (default -1). Setting only the cutoff deliberately uses the
+main `block` below it. To use the mixture throughout a rule's height range,
+leave both deep fields out. This does not rewrite existing chunks or start
+retrogen.
+
 Each enabled ore dimension uses:
 
 | Field | Range/default | Meaning |
@@ -279,6 +290,14 @@ or `host_tags` entry. Optional `biome_ids`, `excluded_biome_ids`,
 `force` deliberately revisits marked chunks, and `chunks_per_tick` is 1-16.
 Only ore rules with `retrogen:true` participate. Terrain strata are never
 retro-generated.
+
+Completed revisions survive chunk saves and server restarts, including time
+spent with retrogen disabled. Changing settings alone does not mark a new
+revision as complete. A different revision, `force:true`, or the manual
+retrogen command can deliberately run another pass. Keep force off for normal
+use. This repair cannot identify or remove extra ores placed by older builds,
+or reconstruct completion markers those builds already lost; back up your save
+before enabling retrogen.
 
 `flat_bedrock.enabled` and `flat_bedrock.retrogen` are off by default.
 `layers` is 1-5 and `dimensions` is an array of full dimension IDs.
