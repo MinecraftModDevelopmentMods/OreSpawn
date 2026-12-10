@@ -264,6 +264,12 @@ public final class OreSpawnOreGeneration extends Feature<NoneFeatureConfiguratio
 			}
 			int deepOutputMaxY = integer(oreJson, "deep_output_max_y", -1);
 			BakedOutput[] outputs = bakeOutputs(oreJson, output.defaultBlockState());
+			// Omitted deep settings leave the weighted outputs in charge.
+			if (!oreJson.has("deep_output") && !oreJson.has("deep_output_max_y")) {
+				for (BakedOutput candidate : outputs) {
+					if (candidate.state != output.defaultBlockState()) { deepOutput = null; break; }
+				}
+			}
 			Identifier ruleId = resource(oreEntry.getKey());
 			if (ruleId == null) ruleId = oreId;
 			outputBundles.put(ruleId.toString(), new BakedOutputBundle(
@@ -705,6 +711,7 @@ public final class OreSpawnOreGeneration extends Feature<NoneFeatureConfiguratio
 
 	private static final class BakedOre {
 		final Identifier ruleId;
+		final long outputSalt;
 		final Identifier material;
 		final Identifier policyDomain;
 		final Identifier channel;
@@ -761,6 +768,8 @@ public final class OreSpawnOreGeneration extends Feature<NoneFeatureConfiguratio
 				Set<ResourceKey<Biome>> excludedBiomes, boolean retrogen,
 				BakedSource[] arbitrationSources) {
 			this.ruleId = ruleId;
+			this.outputSalt = (ruleId == null ? 0L : (long) ruleId.hashCode() << 32)
+					^ (policyDomain == null ? 0L : policyDomain.hashCode());
 			this.material = material;
 			this.policyDomain = policyDomain;
 			this.channel = channel;
@@ -813,7 +822,18 @@ public final class OreSpawnOreGeneration extends Feature<NoneFeatureConfiguratio
 		}
 
 		BlockState outputAt(int y, Random random) {
-			if (y <= deepOutputMaxY) return deepOutput;
+			if (y <= deepOutputMaxY) {
+				if (deepOutput != null) return deepOutput;
+				// Preserve the old random sequence wherever the mixture still yields the main block.
+				boolean alternate = false;
+				for (BakedOutput candidate : outputs) {
+					if (candidate.acceptsY(y) && candidate.state != output) {
+						alternate = true;
+						break;
+					}
+				}
+				if (!alternate) return output;
+			}
 			double total = 0.0D;
 			for (BakedOutput candidate : outputs) if (candidate.acceptsY(y)) total += candidate.weight;
 			if (total <= 0.0D) return output;
@@ -879,7 +899,18 @@ public final class OreSpawnOreGeneration extends Feature<NoneFeatureConfiguratio
 		}
 
 		BlockState outputAt(int y, Random random) {
-			if (y <= deepOutputMaxY) return deepOutput;
+			if (y <= deepOutputMaxY) {
+				if (deepOutput != null) return deepOutput;
+				// Preserve the old random sequence wherever the mixture still yields the main block.
+				boolean alternate = false;
+				for (BakedOutput candidate : outputs) {
+					if (candidate.acceptsY(y) && candidate.state != output) {
+						alternate = true;
+						break;
+					}
+				}
+				if (!alternate) return output;
+			}
 			double total = 0.0D;
 			for (BakedOutput candidate : outputs) if (candidate.acceptsY(y)) total += candidate.weight;
 			if (total <= 0.0D) return output;
@@ -950,6 +981,7 @@ public final class OreSpawnOreGeneration extends Feature<NoneFeatureConfiguratio
 		private WorldGenLevel world;
 		private ChunkAccess chunk;
 		private Random random;
+		private final Random implicitOutputRandom = new Random(0L);
 		private BakedOre ore;
 		private BakedOutputBundle selectedOutput;
 		private BakedOutputBundle identifiedOutput;
@@ -1059,7 +1091,7 @@ public final class OreSpawnOreGeneration extends Feature<NoneFeatureConfiguratio
 				return false;
 			}
 			BlockState output = selectedOutput == null
-					? ore.outputAt(y, random) : selectedOutput.outputAt(y, random);
+					? ore.outputAt(y, randomForOutput(y, null)) : selectedOutput.outputAt(y, randomForOutput(y, selectedOutput));
 			if (world == null) chunk.setBlockState(cursor, output, 0);
 			else world.setBlock(cursor, output, 2);
 			return true;
@@ -1087,10 +1119,20 @@ public final class OreSpawnOreGeneration extends Feature<NoneFeatureConfiguratio
 				return false;
 			}
 			BlockState output = outputSource == null
-					? ore.outputAt(y, random) : outputSource.outputAt(y, random);
+					? ore.outputAt(y, randomForOutput(y, null)) : outputSource.outputAt(y, randomForOutput(y, outputSource));
 			if (world == null) chunk.setBlockState(cursor, output, 0);
 			else world.setBlock(cursor, output, 2);
 			return true;
+		}
+
+		private Random randomForOutput(int y, BakedOutputBundle source) {
+			boolean implicit = source == null
+					? ore.deepOutput == null && y <= ore.deepOutputMaxY
+					: source.deepOutput == null && y <= source.deepOutputMaxY;
+			if (!implicit) return random;
+			// These choices used to draw nothing. Do not shift later veins or other rules.
+			implicitOutputRandom.setSeed(mix(worldSeed ^ ore.outputSalt, cursor.asLong(), 0L));
+			return implicitOutputRandom;
 		}
 
 		private boolean isAdjacentToAir(int x, int y, int z) {
