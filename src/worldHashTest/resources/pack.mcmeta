@@ -1,0 +1,10 @@
+{
+  "pack": {
+    "max_format": [
+      107,
+      1
+    ],
+    "min_format": 88,
+    "description": "OreSpawn world hash test fixture"
+  }
+}

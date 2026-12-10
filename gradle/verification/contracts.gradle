@@ -1,0 +1,88 @@
+// Portable commands and cold-bootstrap assumptions.
+tasks.register('verifyCommandPortability') {
+    group = 'verification'
+    description = 'Rejects shell-specific wrappers in generic Gradle task execution.'
+    doLast {
+        List<File> commandSources = [file('build.gradle')]
+        commandSources.addAll(fileTree('gradle') { include '**/*.gradle' }.files)
+        commandSources.addAll(fileTree('.github/workflows') { include '*.yml', '*.yaml' }.files)
+        commandSources.each { File source ->
+            String text = source.getText('UTF-8')
+            if (text =~ /(?i)(?:commandLine|executable)\s*[^\n]*(?:cmd(?:\.exe)?\s+\/c|powershell(?:\.exe)?\s+-command|(?:bash|sh)\s+-c)/) {
+                throw new GradleException("Shell-specific command wrapper in ${source}")
+            }
+        }
+    }
+}
+
+tasks.register('verifyColdNeoForgeBootstrapContract') {
+    group = 'verification'
+    description = 'Verifies that CI qualifies NeoGradle from an isolated Java 25 cache without Forge tooling or forced source decompilation.'
+    doLast {
+        Properties gradleProperties = new Properties()
+        file('gradle.properties').withInputStream { gradleProperties.load(it) }
+        if (gradleProperties.getProperty('neogradle.subsystems.decompiler.enabled') != null) {
+            throw new GradleException('NeoForge 26.2 must retain its validated binary userdev path')
+        }
+
+        String workflow = file('.github/workflows/ci.yml').getText('UTF-8')
+        [
+                'Cold NeoForge bootstrap',
+                'orespawn-neoforge-cold-cache',
+                '--no-build-cache',
+                '--offline',
+                './gradlew classes verifyLegacyFixtures --no-daemon',
+                './gradlew classes verifyLegacyFixtures --offline --no-daemon',
+                './gradlew check build javadoc',
+                "java-version: '25.0.3+9.0.LTS'"
+        ].each { required ->
+            if (!workflow.contains(required)) {
+                throw new GradleException("Cold NeoForge bootstrap is missing ${required}")
+            }
+        }
+        ['MinecraftMavenizer', 'mavenizer', 'net.minecraftforge.gradle',
+                'neogradle.subsystems.decompiler.enabled=true',
+                "java-version: '21", "java-version: '17", "java-version: '8"].each { forbidden ->
+            if (workflow.contains(forbidden)) {
+                throw new GradleException("Cold NeoForge bootstrap contains Forge-only tooling: ${forbidden}")
+            }
+        }
+        ['./gradlew clean check', './gradlew clean classes'].each { combined ->
+            if (workflow.contains(combined)) {
+                throw new GradleException(
+                        "NeoGradle clean must run separately from model consumers: ${combined}")
+            }
+        }
+
+        String codeQlWorkflow = file('.github/workflows/codeql-analysis.yml').getText('UTF-8')
+        if (!codeQlWorkflow.contains('./gradlew clean --no-daemon')
+                || codeQlWorkflow.contains('clean classes')) {
+            throw new GradleException(
+                    'CodeQL must clean once before its cache-preserving compilation retry loop')
+        }
+    }
+}
+
+// Track the jars themselves, not just the checksum task's output file.
+tasks.register('verifyReleaseChecksumInputs') {
+    group = 'verification'
+    description = 'Checks that release checksums are refreshed when any release jar changes.'
+    doLast {
+        Set<File> expected = ['jar', 'sourcesJar', 'javadocJar'].collect {
+            tasks.named(it, Jar).get().archiveFile.get().asFile.canonicalFile
+        }.toSet()
+        Set<File> actual = tasks.named('writeReleaseChecksums').get().inputs.files.files.collect {
+            it.canonicalFile
+        }.toSet()
+        if (actual != expected) {
+            throw new GradleException('Release checksums must declare all three release jars as inputs')
+        }
+    }
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('verifyCommandPortability')
+    dependsOn tasks.named('verifyMavenCoordinates')
+    dependsOn tasks.named('verifyColdNeoForgeBootstrapContract')
+    dependsOn tasks.named('verifyReleaseChecksumInputs')
+}
