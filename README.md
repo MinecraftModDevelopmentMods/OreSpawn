@@ -10,7 +10,7 @@ It gives mods and modpacks one place to configure ores, deposit shapes, optional
 rock strata and geomes, provider-owned underground fluid deposits, biome
 palettes and world materials, flat bedrock, and bounded ore retrogen.
 
-This branch builds local candidate `4.1.7.110021`: the OreSpawn 4.1.7
+This branch builds `4.1.8.110021`: the OreSpawn 4.1.8
 feature set for Minecraft 1.10.2 and Forge. It adds stable generation identity,
 non-loading geology sampling, per-resource background control, existing-world
 provider merge policy, an Ore Sources arbiter for equivalent provider ores and
@@ -185,11 +185,14 @@ from an empty Gradle home followed by an offline replay from that same cache:
 
 ```powershell
 .\gradlew.bat clean check build javadoc verifyReleaseArtifacts writeReleaseChecksums --no-daemon
+.\gradlew.bat localQualificationTest --no-daemon
 .\gradlew.bat genEclipseRuns verifyEclipseProductionClasspath --no-daemon
 ```
 
-`build` runs the standard `check` lifecycle. In addition to the JUnit suite,
-that lifecycle packages a test-only provider mod and verifies 2,304 exposed
+`build` runs the standard `check` lifecycle with unit tests and artifact,
+documentation and dependency-isolation audits. Hosted CI stops there.
+Run `localQualificationTest` locally for server, migration and old-consumer
+qualification. It packages a test-only provider mod and verifies 2,304 exposed
 surface columns per built-in normal-noise End and Nether dimension, including
 underwater, immediate filler, and ceiling-underside behavior. It also proves
 later vegetation, structures, and block entities

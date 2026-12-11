@@ -14,6 +14,27 @@ import org.junit.jupiter.api.Test;
 
 class ReleaseWorkflowContractTest {
 	@Test
+	void heavyServerQualificationIsExplicitAndHostedArtifactsUseCurrentVersion() throws Exception {
+		String integration = readFile("gradle/verification/legacy-and-migration.gradle");
+		assertTrue(integration.contains("tasks.register('localQualificationTest')"));
+		for (String task : new String[] {
+				"surfaceIntegrationTest", "legacyMineralogyMigrationTest", "legacyAbiIntegrationTest" }) {
+			assertFalse(integration.contains("check.dependsOn " + task));
+			assertTrue(integration.contains("tasks.named('" + task + "')"));
+		}
+		Properties properties = new Properties();
+		try (InputStream input = Files.newInputStream(Paths.get("gradle.properties"))) {
+			properties.load(input);
+		}
+		String ci = readWorkflow("ci.yml");
+		String prefix = "build/libs/OreSpawn-" + properties.getProperty("mod_version");
+		assertTrue(ci.contains(prefix + ".jar"));
+		assertTrue(ci.contains(prefix + "-sources.jar"));
+		assertTrue(ci.contains(prefix + "-javadoc.jar"));
+		assertFalse(ci.contains("./gradlew localQualificationTest"));
+	}
+
+	@Test
 	void releaseAndHostedWorkflowContractsRemainTargetNative() throws Exception {
 		Properties properties = new Properties();
 		try (InputStream input = Files.newInputStream(Paths.get("gradle.properties"))) {

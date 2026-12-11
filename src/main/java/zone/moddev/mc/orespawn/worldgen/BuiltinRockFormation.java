@@ -79,6 +79,20 @@ final class BuiltinRockFormation implements CompiledRockFormation {
         return value ^ (value >>> 31);
     }
     static double unit(long hash) { return (hash >>> 11) * 0x1.0p-53; }
+    /** Conservative spatial rejection for a read-only prediction tile. Spacing
+     * is always a multiple of 16, so a chunk belongs to exactly one region.
+     * Test the closest block to the centre against prepare's same outer ellipse. */
+    boolean mayReachChunk(long seed,int chunkX,int chunkZ){
+        int x=chunkX<<4,z=chunkZ<<4,rx=Math.floorDiv(x,spacing),rz=Math.floorDiv(z,spacing);
+        long h=mix(seed^salt^mix(rx)^Long.rotateLeft(mix(rz),27));
+        if(unit(h)>=chance)return false;
+        int cx=rx*spacing+spacing/2+(int)(unit(mix(h+1))*spacing/2)-spacing/4;
+        int cz=rz*spacing+spacing/2+(int)(unit(mix(h+2))*spacing/2)-spacing/4;
+        double r=minRadius+unit(mix(h+3))*(maxRadius-minRadius);
+        double dx=(Math.max(x,Math.min(x+15,cx))-cx)/r;
+        double dz=(Math.max(z,Math.min(z+15,cz))-cz)/(r*.75);
+        return dx*dx+dz*dz<=1.15;
+    }
     @Override public RockFormationColumn prepare(RockFormationContext c) {
         if (!dimensions.contains(c.base().dimension())) return null;
         if (!geomes.isEmpty() && !geomes.contains(c.base().geome())) return null;

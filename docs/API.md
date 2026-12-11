@@ -216,6 +216,17 @@ Y query. Sampling is read-only, does not load or generate the requested chunk,
 and is intended for gameplay decisions, diagnostics, and compatible generation
 outside OreSpawn's block loops.
 
+In the local 1.10.2 **4.1.8** candidate, a sampler can also implement
+`NaturalTerrainSampler`. On the server generation thread, `naturalColumn(x,z)`
+predicts the unpopulated Overworld column without loading a chunk. It returns
+null for an unsupported generator. Its `surfaceY()` is the first free block
+above dry base terrain, or -1 for a wet or empty column. This is not the
+finished surface after caves, structures or decorations. `naturalSurfaceY(x,z)`
+returns the same height directly, with -2 for unsupported generation.
+`geomeAt(x,z,surfaceY)` returns the same classification as the ordinary
+column query with that height, without preparing formation overlays. Keep
+using the original sampler when this optional interface is unavailable.
+
 OreSpawn 4.1 adds `OreGenerationContext` as a binary-compatible subtype of the
 original `OrePlacementContext`. Every context supplied by OreSpawn implements
 the extended type. A custom compiled pattern can obtain stable region-scale

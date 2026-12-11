@@ -1,3 +1,12 @@
+Version 4.1.8.110021
+
+* Expose shared natural surface and geome-only prediction to deposit planners.
+  These read-only queries do not generate chunks or change existing profiles.
+* Reuse bounded natural-terrain height predictions to avoid repeated cold-region
+  work. Keep saved profiles and actual terrain placement unchanged.
+* Keep full server, migration and legacy-consumer qualification local through
+  localQualificationTest. Hosted checks retain unit tests and release audits.
+
 Version 4.1.7.110021
 
 * Keep completed retrogen marked through later saves and restarts, even while

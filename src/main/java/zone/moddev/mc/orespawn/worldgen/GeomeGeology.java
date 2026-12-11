@@ -182,8 +182,12 @@ public final class GeomeGeology {
 	}
 
 	public String getGeomeName(Biome biome, int x, int z) {
+		return getGeomeName(biome, null, x, z);
+	}
+
+	public String getGeomeName(Biome biome, ResourceLocation biomeId, int x, int z) {
 		double[] regionalValues = new double[config.geomeCount()];
-		return config.geomeName(classifyColumn(biome, x, z, regionalValues));
+		return config.geomeName(classifyColumn(biome, biomeId, x, z, regionalValues));
 	}
 
 	int classifyColumn(Biome biome, int x, int z, double[] regionalValues) {
@@ -238,6 +242,31 @@ public final class GeomeGeology {
 		public RockFamily familyAt(int y) {
 			return config.familyOf(rockAt(y));
 		}
+
+		/** Per-sampler cache only: the ordinary uncached method remains the oracle. */
+		public IBlockState predictedRockAt(int y, PredictionCache cache) {
+			if (!stableLayers || y < 0 || y > 255) return rockAt(y);
+			int layer = Math.floorDiv(stratumOffset + y, layerThickness);
+			int g = pickStableLayerGeome(geomeScores,geomeIndex,secondGeome,layer,geomeTransitionPhase);
+			if (g >= 16384 || familyDiversitySlots > 4) return rockAt(y);
+			// pickStableReplacement uses only 8 regional hash bits and the
+			// low diversity phase. Depth checks also depend on actual world Y.
+			long key = ((long)layer << 32) | ((long)g << 18)
+					| (((formationRegion >>> 32) & 255L) << 10)
+					| ((formationRegion & 3L) << 8) | y;
+			int slot = (int)((key ^ (key >>> 33)) * 0x9E3779B97F4A7C15L >>> 51);
+			if (cache.states[slot] != null && cache.keys[slot] == key) return cache.states[slot];
+			IBlockState result = pickStableReplacement(g, formationRegion, layer, y);
+			cache.keys[slot] = key;
+			cache.states[slot] = result;
+			return result;
+		}
+	}
+
+	/** A server-thread prediction session owns its cache; no global or cross-world data. */
+	public static final class PredictionCache {
+		private final long[] keys = new long[8192];
+		private final IBlockState[] states = new IBlockState[8192];
 	}
 
 	int classifyColumn(Biome biome, ResourceLocation biomeId, int x, int z, double[] regionalValues) {

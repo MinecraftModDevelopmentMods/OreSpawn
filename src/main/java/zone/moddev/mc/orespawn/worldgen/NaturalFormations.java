@@ -66,16 +66,57 @@ public final class NaturalFormations {
                 == zone.moddev.mc.orespawn.OreSpawnConfig.GeologyMode.GEOME;
     }
     static FormationMaterial material(IBlockState state) { return materials.get(state); }
+    private static NaturalTerrainSurface surfaces(WorldServer world) {
+        synchronized (SURFACES) { return SURFACES.computeIfAbsent(world, NaturalTerrainSurface::new); }
+    }
+    public static int naturalSurfaceY(WorldServer world, int x, int z) {
+        return naturalSurfaceY(world, x, z, false);
+    }
+    public static int naturalSurfaceY(WorldServer world, int x, int z, boolean accelerated) {
+        if (NaturalTerrainSurface.nativeGenerator(world) == null) return -2;
+        int top = surfaces(world).at(x,z,accelerated);
+        return top < 0 ? -1 : top + 1;
+    }
     public static GeologyColumn wrap(WorldServer world, GeologyColumn base, Biome biome) {
+        return wrap(world,base,biome,null);
+    }
+    /** Private-to-sampler prediction state. Unknown third-party compilers always
+     * run in their original order and need not implement a spatial fast path. */
+    public static final class PredictionTiles{
+        private long seed;
+        private List<Rule> installed;
+        private final Map<Long,List<Rule>> cache=new LinkedHashMap<Long,List<Rule>>(128,.75f,true){
+            protected boolean removeEldestEntry(Map.Entry<Long,List<Rule>> e){return size()>256;}
+        };
+        private int lastX,lastZ;private List<Rule> last;
+        private List<Rule> forTile(long worldSeed,int x,int z){
+            if(installed!=rules||seed!=worldSeed){cache.clear();last=null;seed=worldSeed;installed=rules;}
+            if(last!=null&&lastX==x&&lastZ==z)return last;
+            long key=((long)x<<32)^(z&0xffffffffL);
+            List<Rule> tile=cache.get(key);
+            if(tile==null){
+                tile=new ArrayList<>();
+                for(Rule rule:installed)if(!(rule.compiled instanceof BuiltinRockFormation)
+                        ||((BuiltinRockFormation)rule.compiled).mayReachChunk(seed,x,z))tile.add(rule);
+                if(tile.isEmpty())tile=Collections.emptyList();
+                cache.put(key,tile);
+            }
+            lastX=x;lastZ=z;return last=tile;
+        }
+    }
+    public static GeologyColumn wrap(WorldServer world,GeologyColumn base,Biome biome,PredictionTiles tiles){
+        return wrap(world,base,biome,tiles,false);
+    }
+    public static GeologyColumn wrap(WorldServer world,GeologyColumn base,Biome biome,PredictionTiles tiles,boolean accelerated){
         BakedTerrainDimension terrain = GeomeConfig.terrainDimension(base.dimension());
         if (!enabledForPlacement(world) || terrain == null || !terrain.acceptsBiome(base.biome())) return base;
-        NaturalTerrainSurface surface;
-        synchronized (SURFACES) { surface = SURFACES.computeIfAbsent(world, NaturalTerrainSurface::new); }
-        final NaturalTerrainSurface heights = surface;
+        List<Rule> applicable=tiles==null?rules:tiles.forTile(world.getSeed(),base.blockX()>>4,base.blockZ()>>4);
+        if(applicable.isEmpty())return base;
+        final NaturalTerrainSurface heights = surfaces(world);
         GeologyColumn current = base;
-        for (Rule rule : rules) {
+        for (Rule rule : applicable) {
             RockFormationContext context = new RockFormationContext(world.getSeed(), current,
-                    biome.getTemperature(), biome.getRainfall(), () -> heights.at(base.blockX(), base.blockZ()));
+                    biome.getTemperature(), biome.getRainfall(), () -> heights.at(base.blockX(), base.blockZ(), accelerated));
             RockFormationColumn column = rule.compiled.prepare(context);
             if (column != null) current = new Column(current, rule, column);
         }
