@@ -15,6 +15,9 @@ import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.fml.common.registry.ForgeRegistries;
 
 public final class BakedGeomeConfig {
+    // Enum.values() clones its array. Keep a private immutable-by-convention
+    // copy for the many stable layer lookups made by samplers and terrain.
+    private static final RockFamily[] FAMILIES = RockFamily.values();
 	static final int MIN_Y = 0;
 	static final int MAX_Y = 255;
 	private static final int HEIGHT = MAX_Y - MIN_Y + 1;
@@ -146,7 +149,7 @@ public final class BakedGeomeConfig {
 		if (formations.usesStableLayers()) {
 			int index = stableFamilyIndex(geomeIndex, clampStableY(y), formationValue & 0xFF,
 					diversitySlot & (familyDiversitySlots - 1));
-			return RockFamily.values()[stableFamilyChoices[index] & 0xFF];
+			return FAMILIES[stableFamilyChoices[index] & 0xFF];
 		}
 
 		int[] thresholds = legacyFamilyThresholds[geomeIndex][clampLegacyY(y)];
@@ -158,7 +161,7 @@ public final class BakedGeomeConfig {
 		int value = positive(formationValue) % total;
 		for (int i = 0; i < thresholds.length; i++) {
 			if (value < thresholds[i]) {
-				return RockFamily.values()[i];
+				return FAMILIES[i];
 			}
 		}
 		return RockFamily.SEDIMENTARY;
@@ -180,7 +183,7 @@ public final class BakedGeomeConfig {
 		int boundedFormationY = clampStableValue(formationY);
 		double bestScore = Double.NEGATIVE_INFINITY;
 		RockFamily bestFamily = preferred;
-		for (RockFamily family : RockFamily.values()) {
+		for (RockFamily family : FAMILIES) {
 			if (!hasEligibleStableRock(geomeIndex, family, worldY, formationY)) continue;
 			double weight = Math.pow(geomes[geomeIndex].familyWeights[family.ordinal()], 2.5D)
 					* familyDepthWeight(family, boundedFormationY);
@@ -678,7 +681,7 @@ public final class BakedGeomeConfig {
 	}
 
 	private int stableRockIndex(int geome, int family, int yIndex, int bucket) {
-		return ((((geome * RockFamily.values().length) + family) * HEIGHT + yIndex) * FORMATION_BUCKETS)
+		return ((((geome * FAMILIES.length) + family) * HEIGHT + yIndex) * FORMATION_BUCKETS)
 				+ bucket;
 	}
 

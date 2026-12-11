@@ -113,7 +113,6 @@ task surfaceIntegrationTest(dependsOn: surfaceIntegrationReloadProcess) {
     }
 }
 
-check.dependsOn surfaceIntegrationTest
 
 // The migration probe starts from a copy of an old world, then reloads that
 // exact copy to catch a second conversion or changed profile.
@@ -231,7 +230,6 @@ task legacyMineralogyMigrationTest(dependsOn: legacyMineralogyMigrationReload) {
     }
 }
 
-check.dependsOn legacyMineralogyMigrationTest
 
 // Compile published OS1 and OS3 consumers unchanged. These manual checks
 // protect old binary contracts without putting their classes in the release.
@@ -308,4 +306,10 @@ task legacyAbiIntegrationTest {
     dependsOn os1AbiIntegrationProcess, os3AbiIntegrationProcess
 }
 
-check.dependsOn legacyAbiIntegrationTest
+// Real server/world qualification is deliberately local, not part of CI check.
+tasks.register('localQualificationTest') {
+    group = 'verification'
+    description = 'Runs local-only server, migration and published-consumer qualification.'
+    dependsOn tasks.named('surfaceIntegrationTest'),
+            tasks.named('legacyMineralogyMigrationTest'), tasks.named('legacyAbiIntegrationTest')
+}

@@ -11,6 +11,8 @@ plugins {
     id 'net.minecraftforge.gradle' version '7.0.34'
 }
 
+apply from: 'gradle/legacy-libraries.gradle'
+
 group = project.mod_group
 version = project.mod_version
 base.archivesName = project.mod_artifact

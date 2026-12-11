@@ -50,14 +50,30 @@ class NaturalFormationTest {
         assertTrue(forward.stream().anyMatch(s -> !s.equals("none")));
     }
     private static String sample(BuiltinRockFormation f, int x, int z) {
+        // Sampling order must not affect the conservative tile exclusion.
         RockFormationColumn column = f.prepare(new RockFormationContext(719, base(x,z), 1, 1, () -> 100));
         if (column == null) return "none";
+        assertTrue(f.mayReachChunk(719,x>>4,z>>4));
         StringBuilder s = new StringBuilder();
         for (int y = 4; y < 100; y++) {
             FormationMaterial m = column.at(y);
             if (m != null) { assertTrue(y >= 5 && y <= 92); s.append(y).append(':').append(m.state()).append(';'); }
         }
         return s.length() == 0 ? "none" : s.toString();
+    }
+    @Test void rejectedPredictionTilesCannotContainAnyPreparedColumn(){
+        BuiltinRockFormation f=new BuiltinRockFormation("granitic_contact",rule("granitic_contact"));
+        int absent=0,found=0;
+        for(long seed:new long[]{0,719,-39})for(int cx=-17;cx<=16;cx++)for(int cz=-9;cz<=8;cz++){
+            boolean possible=f.mayReachChunk(seed,cx,cz);
+            // Edges plus interior samples on each side of zero/region boundaries.
+            for(int x:new int[]{0,7,15})for(int z:new int[]{0,8,15}){
+                RockFormationColumn actual=f.prepare(new RockFormationContext(seed,base((cx<<4)+x,(cz<<4)+z),1,1,()->100));
+                if(actual!=null){assertTrue(possible);found++;}
+                if(!possible){assertNull(actual);absent++;}
+            }
+        }
+        assertTrue(absent>0&&found>0);
     }
     @Test void unknownRevisionMissingOutputsAndOversizedBodiesFailClosed() {
         JsonObject r = rule("barren_pipe"); r.addProperty("algorithm_revision", 2);

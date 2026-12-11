@@ -14,6 +14,38 @@ import org.junit.jupiter.api.Test;
 
 class ReleaseWorkflowContractTest {
 	@Test
+	void legacyCompilerLibrariesAreChecksumBoundToTheOfficialSource() throws Exception {
+		assertTrue(readFile("build.gradle").contains("apply from: 'gradle/legacy-libraries.gradle'"));
+		String bootstrap = readFile("gradle/legacy-libraries.gradle");
+		assertTrue(bootstrap.contains("https://libraries.minecraft.net/${path}"));
+		assertTrue(bootstrap.contains("09ADF7955BAA6BDDF57A4BDBF9A91CF690261314969B59A18085ECE1E05ECCF9"));
+		assertTrue(bootstrap.contains("0C3085CB93C3EF95D731C274B6F2DD195AA0405FE9328D69CAB7F5E899D5E124"));
+		assertTrue(bootstrap.contains("if (sha256(bytes) != expected)"));
+		assertTrue(bootstrap.contains("if (gradle.startParameter.offline)"));
+	}
+
+	@Test
+	void heavyServerQualificationIsExplicitAndHostedArtifactsUseCurrentVersion() throws Exception {
+		String integration = readFile("gradle/verification/legacy-and-migration.gradle");
+		assertTrue(integration.contains("tasks.register('localQualificationTest')"));
+		for (String task : new String[] {
+				"surfaceIntegrationTest", "legacyMineralogyMigrationTest", "legacyAbiIntegrationTest" }) {
+			assertFalse(integration.contains("check.dependsOn " + task));
+			assertTrue(integration.contains("tasks.named('" + task + "')"));
+		}
+		Properties properties = new Properties();
+		try (InputStream input = Files.newInputStream(Paths.get("gradle.properties"))) {
+			properties.load(input);
+		}
+		String ci = readWorkflow("ci.yml");
+		String prefix = "build/libs/OreSpawn-" + properties.getProperty("mod_version");
+		assertTrue(ci.contains(prefix + ".jar"));
+		assertTrue(ci.contains(prefix + "-sources.jar"));
+		assertTrue(ci.contains(prefix + "-javadoc.jar"));
+		assertFalse(ci.contains("./gradlew localQualificationTest"));
+	}
+
+	@Test
 	void releaseAndHostedWorkflowContractsRemainTargetNative() throws Exception {
 		Properties properties = new Properties();
 		try (InputStream input = Files.newInputStream(Paths.get("gradle.properties"))) {

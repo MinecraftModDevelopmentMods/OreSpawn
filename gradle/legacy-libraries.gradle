@@ -1,0 +1,34 @@
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
+
+// Old Forge metadata routes these through mirrors that can cache HTML as jars.
+// Seed Mavenizer's primary cache with the exact official Minecraft libraries.
+def legacyLibraries = [
+        'java3d/vecmath/1.5.2/vecmath-1.5.2.jar':
+                '09ADF7955BAA6BDDF57A4BDBF9A91CF690261314969B59A18085ECE1E05ECCF9',
+        'lzma/lzma/0.0.1/lzma-0.0.1.jar':
+                '0C3085CB93C3EF95D731C274B6F2DD195AA0405FE9328D69CAB7F5E899D5E124'
+]
+def sha256 = { byte[] bytes ->
+    MessageDigest.getInstance('SHA-256').digest(bytes).encodeHex().toString().toUpperCase(Locale.ROOT)
+}
+def cache = new File(gradle.gradleUserHomeDir,
+        'caches/minecraftforge/forgegradle/mavenizer/caches/maven/forge')
+legacyLibraries.each { path, expected ->
+    File target = new File(cache, path)
+    if (target.isFile() && sha256(target.bytes) == expected) return
+    if (gradle.startParameter.offline)
+        throw new GradleException("Missing verified legacy library ${path}; run once online")
+    def connection = new URL("https://libraries.minecraft.net/${path}").openConnection()
+    connection.connectTimeout = 15000
+    connection.readTimeout = 30000
+    byte[] bytes = connection.inputStream.withCloseable { it.bytes }
+    if (sha256(bytes) != expected)
+        throw new GradleException("Official legacy library checksum mismatch: ${path}")
+    Files.createDirectories(target.parentFile.toPath())
+    def temporary = Files.createTempFile(target.parentFile.toPath(), 'verified-', '.jar')
+    Files.write(temporary, bytes)
+    Files.move(temporary, target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+    logger.lifecycle("Verified official legacy Forge library: ${path}")
+}
