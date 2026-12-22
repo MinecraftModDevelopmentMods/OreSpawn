@@ -60,6 +60,13 @@ tasks.named('javadocJar', Jar) {
                 'Implementation-Version': project.version
         ])
     }
+    doLast {
+        new ZipFile(archiveFile.get().asFile).withCloseable { archive ->
+            if (archive.entries().toList().any { it.name.startsWith('resource-files/fonts/') }) {
+                throw new GradleException('Javadocs must not bundle the JDK font payload')
+            }
+        }
+    }
 }
 ['apiElements', 'runtimeElements'].each { configurationName ->
     configurations.named(configurationName) { artifacts.clear() }
@@ -80,13 +87,13 @@ def preparedReleaseDir = providers.gradleProperty('preparedReleaseDir')
 tasks.register('verifyReleaseConfiguration') {
     group = 'verification'
     doLast {
-        if (project.mod_version != '4.1.2.2603001'
+        if (project.mod_version != '4.1.2.2604001'
                 || project.mod_group != expectedMavenGroup
-                || project.minecraft_version != '26.3'
-                || project.forge_version != '66.0.0'
+                || project.minecraft_version != '26.4'
+                || project.forge_version != '67.0.8'
                 || project.mapping_channel != 'official'
-                || project.mapping_version != '26.3') {
-            throw new GradleException('Unexpected OreSpawn 26.3 release identity')
+                || project.mapping_version != '26.4') {
+            throw new GradleException('Unexpected OreSpawn 26.4 release identity')
         }
         if (project.loader_name != 'forge' || project.loader_code != '1'
                 || project.java_version != '25' || project.gradle_java_version != '25'
@@ -94,9 +101,9 @@ tasks.register('verifyReleaseConfiguration') {
             throw new GradleException('Unexpected dispatcher or Java target metadata')
         }
         List<String> expectedPublicArtifacts = [
-                'OreSpawn-4.1.2.2603001.jar',
-                'OreSpawn-4.1.2.2603001-sources.jar',
-                'OreSpawn-4.1.2.2603001-javadoc.jar'
+                'OreSpawn-4.1.2.2604001.jar',
+                'OreSpawn-4.1.2.2604001-sources.jar',
+                'OreSpawn-4.1.2.2604001-javadoc.jar'
         ]
         if (base.archivesName.get() != expectedMavenArtifact
                 || expectedReleaseFiles.get().collect { it.toString() } != expectedPublicArtifacts) {
@@ -113,7 +120,7 @@ tasks.register('verifyReleaseConfiguration') {
                 'src/main/java/zone/moddev/mc/orespawn/worldgen/LegacyMineralogyProfileMigration.java',
                 'README.md', 'CHANGELOG.txt'
         ].each { path ->
-            if (!file(path).getText('UTF-8').contains('4.1.2.2603001')) {
+            if (!file(path).getText('UTF-8').contains('4.1.2.2604001')) {
                 throw new GradleException("Release identity missing from ${path}")
             }
         }
@@ -257,16 +264,16 @@ tasks.register('verifyReleaseArtifacts') {
                     .getText(StandardCharsets.UTF_8.name())
             if (!metadata.contains('modId="orespawn"')
                     || !metadata.contains("version=\"${project.version}\"")
-                    || !metadata.contains('versionRange="[26.3,26.4,)"')) {
+                    || !metadata.contains('versionRange="[26.4]"')) {
                 throw new GradleException('Packaged Forge metadata is incorrect')
             }
             def packMetadata = new groovy.json.JsonSlurper().parseText(
                     zip.getInputStream(zip.getEntry('pack.mcmeta'))
                             .getText(StandardCharsets.UTF_8.name()))
-            if (packMetadata.pack.max_format != 121
-                    || packMetadata.pack.min_format != [97, 1]) {
+            if (packMetadata.pack.max_format != 129
+                    || packMetadata.pack.min_format != [104, 0]) {
                 throw new GradleException(
-                        "Unexpected Minecraft 26.3 pack formats: ${packMetadata.pack}")
+                        "Unexpected Minecraft 26.4 pack formats: ${packMetadata.pack}")
             }
             String transformer = zip.getInputStream(
                     zip.getEntry('META-INF/accesstransformer.cfg'))
@@ -276,6 +283,8 @@ tasks.register('verifyReleaseArtifacts') {
                     .findAll { !it.isEmpty() }
             List<String> expectedRules = [
                     'public-f net.minecraft.world.level.chunk.ChunkGenerator biomeSource',
+                    'public-f net.minecraft.world.level.chunk.ChunkGenerator featuresPerStep',
+                    'public net.minecraft.world.level.chunk.ChunkGenerator generationSettingsGetter',
                     'public-f net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator globalFluidPicker',
                     'public-f net.minecraft.world.level.biome.Biome generationSettings'
             ]
@@ -291,7 +300,7 @@ tasks.register('verifyReleaseArtifacts') {
                     || manifest.getValue('FMLAT') != 'accesstransformer.cfg'
                     || manifest.getValue('Maven-Artifact') != expectedMavenCoordinate
                     || manifest.getValue('Built-On-Java') != '25'
-                    || manifest.getValue('Built-On') != '26.3-66.0.0'
+                    || manifest.getValue('Built-On') != '26.4-67.0.8'
                     || manifest.getValue('Implementation-Timestamp') != null) {
                 throw new GradleException('Release manifest is incorrect or volatile')
             }

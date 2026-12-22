@@ -45,7 +45,7 @@ def clientModClasses = { File mainOutput ->
     }
     entries.join(File.pathSeparator)
 }
-// Forge 66 discovers a mod from one merged folder, not split compiler outputs.
+// Forge 67 discovers a mod from one merged folder, not split compiler outputs.
 def clientClasspath = { Map launch, File probe = null ->
     Set<String> splitOutputs = sourceSets.main.output.files.collect {
         it.canonicalFile.absolutePath
@@ -145,12 +145,12 @@ def serverRuntime = providers.gradleProperty('packagedForgeServerRuntime')
         dependsOn shared.releaseJar
         labels.each { dependsOn fixtureJars[it] }
         doLast {
-            delete runDirectory
+            shared.resetTestRunDirectory(runDirectory)
             runDirectory.mkdirs()
             if (!serverRuntime.isPresent()) {
-                throw new GradleException('Pass -PpackagedForgeServerRuntime=<official Forge 66 installation>')
+                throw new GradleException('Pass -PpackagedForgeServerRuntime=<official Forge 67 installation>')
             }
-            shared.stageForge66Runtime(file(serverRuntime.get()), runDirectory)
+            shared.stageForgeRuntime(file(serverRuntime.get()), runDirectory)
             shared.prepareTestForgeConfig(runDirectory)
             copy {
                 from shared.releaseJar
@@ -176,10 +176,10 @@ max-tick-time=-1
         dependsOn prepare
         doFirst {
             if (!serverRuntime.isPresent()) {
-                throw new GradleException('Pass -PpackagedForgeServerRuntime=<official Forge 66 installation>')
+                throw new GradleException('Pass -PpackagedForgeServerRuntime=<official Forge 67 installation>')
             }
             workingDir runDirectory
-            commandLine shared.forge66ServerCommand(file(serverRuntime.get()), runDirectory,
+            commandLine shared.forgeServerCommand(file(serverRuntime.get()), runDirectory,
                     ['-Doresourceprobe.phase=fresh'])
         }
         doLast {
@@ -194,7 +194,7 @@ max-tick-time=-1
         dependsOn fresh
         doFirst {
             workingDir runDirectory
-            commandLine shared.forge66ServerCommand(file(serverRuntime.get()), runDirectory,
+            commandLine shared.forgeServerCommand(file(serverRuntime.get()), runDirectory,
                     ['-Doresourceprobe.phase=reload'])
         }
         doLast {
@@ -223,7 +223,7 @@ def missing = tasks.register('oreSourceBothMissing', Exec) {
     doFirst {
         java.nio.file.Files.move(advantageJar.toPath(), parkedJar.toPath())
         workingDir bothRun
-        commandLine shared.forge66ServerCommand(file(serverRuntime.get()), bothRun,
+        commandLine shared.forgeServerCommand(file(serverRuntime.get()), bothRun,
                 ['-Doresourceprobe.phase=missing'])
     }
     doLast {
@@ -243,7 +243,7 @@ tasks.register('oreSourceBothRestored', Exec) {
     doFirst {
         java.nio.file.Files.move(parkedJar.toPath(), advantageJar.toPath())
         workingDir bothRun
-        commandLine shared.forge66ServerCommand(file(serverRuntime.get()), bothRun,
+        commandLine shared.forgeServerCommand(file(serverRuntime.get()), bothRun,
                 ['-Doresourceprobe.phase=restored'])
     }
     doLast {

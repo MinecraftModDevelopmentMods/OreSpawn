@@ -45,13 +45,13 @@ benchmarkModes.each { String mode ->
         if (!baselineJar.isPresent()) dependsOn project.ext.oreSpawnBuild.releaseJar
         if (withWorldHash) dependsOn packagedHashJar
         doLast {
-            delete runDirectory
+            project.ext.oreSpawnBuild.resetTestRunDirectory(runDirectory)
             runDirectory.mkdirs()
             project.ext.oreSpawnBuild.prepareTestForgeConfig(runDirectory)
             if (!benchmarkRuntime.isPresent()) {
-                throw new GradleException('Pass -PpackagedForgeServerRuntime=<official Forge 66 installation>')
+                throw new GradleException('Pass -PpackagedForgeServerRuntime=<official Forge 67 installation>')
             }
-            project.ext.oreSpawnBuild.stageForge66Runtime(file(benchmarkRuntime.get()), runDirectory)
+            project.ext.oreSpawnBuild.stageForgeRuntime(file(benchmarkRuntime.get()), runDirectory)
             copy {
                 if (baselineJar.isPresent()) {
                     File oreSpawn = file(baselineJar.get())
@@ -90,7 +90,7 @@ max-tick-time=-1
         if (priorRun != null) dependsOn priorRun
         doFirst {
             if (!benchmarkRuntime.isPresent()) {
-                throw new GradleException('Pass -PpackagedForgeServerRuntime=<official Forge 66 installation>')
+                throw new GradleException('Pass -PpackagedForgeServerRuntime=<official Forge 67 installation>')
             }
             workingDir runDirectory
             List<String> arguments = ["-Dorespawn.worldgenBenchmarkMode=${mode}",
@@ -99,7 +99,7 @@ max-tick-time=-1
             if (diagnosticProcessors.isPresent()) {
                 arguments.add("-XX:ActiveProcessorCount=${diagnosticProcessors.get()}")
             }
-            commandLine project.ext.oreSpawnBuild.forge66ServerCommand(
+            commandLine project.ext.oreSpawnBuild.forgeServerCommand(
                     file(benchmarkRuntime.get()), runDirectory,
                     arguments)
         }

@@ -1,5 +1,21 @@
 // Run the finished jar in disposable official Forge client and server installs.
 def shared = project.ext.oreSpawnBuild
+
+// The local workspace shares immutable runtime files. Other clones use copies.
+File runtimeInfrastructure = new File(rootDir.parentFile.parentFile,
+        '.agents/gradle/shared-runtime.gradle')
+if (runtimeInfrastructure.isFile()) apply from: runtimeInfrastructure
+
+shared.resetTestRunDirectory = { File directory ->
+    String buildRoot = layout.buildDirectory.get().asFile.canonicalPath + File.separator
+    if (!directory.canonicalPath.startsWith(buildRoot)) {
+        throw new GradleException('Disposable runtime must stay inside the build directory')
+    }
+    if (project.ext.has('unlinkSharedRuntimeFilesBeforeCleanup')) {
+        project.ext.unlinkSharedRuntimeFilesBeforeCleanup(directory)
+    }
+    project.delete(directory)
+}
 def java25Launcher = shared.java25Launcher
 def assertRuntimeLogsClean = shared.assertRuntimeLogsClean
 def packagedOfflineAuthenticationNoise = shared.packagedOfflineAuthenticationNoise
@@ -15,7 +31,7 @@ def packagedClientJavaExecutable = providers.gradleProperty('packagedClientJavaE
 
 def requireRuntimeDirectory = { Provider<String> configuredPath, String propertyName ->
     if (!configuredPath.isPresent()) {
-        throw new GradleException("Pass -P${propertyName}=<official Forge 66 runtime directory>")
+        throw new GradleException("Pass -P${propertyName}=<official Forge 67 runtime directory>")
     }
     File runtime = file(configuredPath.get())
     if (!runtime.isDirectory()) {
@@ -30,28 +46,32 @@ def stagePackagedServerLibraries = { File runtime, File runDirectory ->
         throw new GradleException("Official server runtime has no libraries directory: ${sourceLibraries}")
     }
     File targetLibraries = new File(runDirectory, 'libraries')
+    List<Map> entries = []
     sourceLibraries.eachFileRecurse(groovy.io.FileType.FILES) { File source ->
         java.nio.file.Path relative = sourceLibraries.toPath().relativize(source.toPath())
         File target = targetLibraries.toPath().resolve(relative).toFile()
-        target.parentFile.mkdirs()
-        try {
-            java.nio.file.Files.createLink(target.toPath(), source.toPath())
-        } catch (IOException | UnsupportedOperationException | SecurityException ignored) {
-            java.nio.file.Files.copy(source.toPath(), target.toPath(),
+        entries.add([source: source, target: target])
+    }
+    if (project.ext.has('stageSharedRuntimeFiles')) {
+        project.ext.stageSharedRuntimeFiles(entries)
+    } else {
+        entries.each { Map entry ->
+            entry.target.parentFile.mkdirs()
+            java.nio.file.Files.copy(entry.source.toPath(), entry.target.toPath(),
                     java.nio.file.StandardCopyOption.REPLACE_EXISTING)
         }
     }
 }
 
-// The generation probes share this exact official Forge 66 installation.
-shared.stageForge66Runtime = { File runtime, File runDirectory ->
+// The generation probes share the exact official Forge installation.
+shared.stageForgeRuntime = { File runtime, File runDirectory ->
     stagePackagedServerLibraries(runtime, runDirectory)
     copy {
         from new File(runtime, "forge-${minecraft_version}-${forge_version}-shim.jar")
         into runDirectory
     }
 }
-shared.forge66ServerCommand = { File runtime, File runDirectory, List<String> arguments ->
+shared.forgeServerCommand = { File runtime, File runDirectory, List<String> arguments ->
     String name = System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('windows')
             ? 'win_args.txt' : 'unix_args.txt'
     File argFile = new File(runDirectory,
@@ -68,7 +88,7 @@ tasks.register('preparePackagedSurfaceIntegration') {
     doLast {
         File runtime = requireRuntimeDirectory(packagedForgeServerRuntime,
                 'packagedForgeServerRuntime')
-        delete packagedSurfaceRunDirectory
+        shared.resetTestRunDirectory(packagedSurfaceRunDirectory)
         packagedSurfaceRunDirectory.mkdirs()
         shared.prepareTestForgeConfig(packagedSurfaceRunDirectory)
         stagePackagedServerLibraries(runtime, packagedSurfaceRunDirectory)
@@ -100,8 +120,8 @@ def packagedSurfaceFresh = tasks.register('packagedSurfaceFresh', Exec) {
     dependsOn tasks.named('preparePackagedSurfaceIntegration')
     doFirst {
         File forgeDirectory = new File(packagedSurfaceRunDirectory,
-                'libraries/net/minecraftforge/forge/26.3-66.0.0')
-        File launcher = new File(forgeDirectory, 'forge-26.3-66.0.0-server.jar')
+                'libraries/net/minecraftforge/forge/26.4-67.0.8')
+        File launcher = new File(forgeDirectory, 'forge-26.4-67.0.8-server.jar')
         File sourceArguments = new File(forgeDirectory,
                 System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('windows')
                         ? 'win_args.txt' : 'unix_args.txt')
@@ -111,7 +131,7 @@ def packagedSurfaceFresh = tasks.register('packagedSurfaceFresh', Exec) {
         workingDir packagedSurfaceRunDirectory
         commandLine java25Launcher.get().executablePath.asFile.absolutePath,
                 '-Xms512m', '-Xmx2g', '-Dsurfaceprobe.integrationPhase=fresh',
-                "@libraries/net/minecraftforge/forge/26.3-66.0.0/${sourceArguments.name}",
+                "@libraries/net/minecraftforge/forge/26.4-67.0.8/${sourceArguments.name}",
                 'nogui'
     }
     doLast {
@@ -127,14 +147,14 @@ def packagedSurfaceReload = tasks.register('packagedSurfaceReload', Exec) {
     dependsOn packagedSurfaceFresh
     doFirst {
         File forgeDirectory = new File(packagedSurfaceRunDirectory,
-                'libraries/net/minecraftforge/forge/26.3-66.0.0')
+                'libraries/net/minecraftforge/forge/26.4-67.0.8')
         File sourceArguments = new File(forgeDirectory,
                 System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('windows')
                         ? 'win_args.txt' : 'unix_args.txt')
         workingDir packagedSurfaceRunDirectory
         commandLine java25Launcher.get().executablePath.asFile.absolutePath,
                 '-Xms512m', '-Xmx2g', '-Dsurfaceprobe.integrationPhase=reload',
-                "@libraries/net/minecraftforge/forge/26.3-66.0.0/${sourceArguments.name}",
+                "@libraries/net/minecraftforge/forge/26.4-67.0.8/${sourceArguments.name}",
                 'nogui'
     }
     doLast {
@@ -161,7 +181,7 @@ tasks.register('preparePackagedClientIntegration') {
     dependsOn releaseJar
     dependsOn packagedClientProbeJar
     doLast {
-        delete packagedClientRunDirectory
+        shared.resetTestRunDirectory(packagedClientRunDirectory)
         packagedClientRunDirectory.mkdirs()
         shared.prepareTestForgeConfig(packagedClientRunDirectory)
         copy {
@@ -192,7 +212,7 @@ tasks.register('preparePackagedClientIntegration') {
 def packagedClientProcess = tasks.register('packagedClientProcess', Exec) {
     group = 'verification'
     dependsOn tasks.named('preparePackagedClientIntegration')
-    // Minecraft 26.3 returns -1 from its programmatic stop path after the
+    // Minecraft 26.4 returns -1 from its programmatic stop path after the
     // client probe completes.  The following task requires the completion
     // marker, a clean crash-report directory and clean runtime logs, so an
     // early failure cannot be mistaken for success.
@@ -200,16 +220,16 @@ def packagedClientProcess = tasks.register('packagedClientProcess', Exec) {
     doFirst {
         File runtime = requireRuntimeDirectory(packagedForgeClientRuntime,
                 'packagedForgeClientRuntime')
-        String forgeVersionId = ['26.3-forge-66.0.0', 'forge-66.0.0'].find { candidate ->
+        String forgeVersionId = ['26.4-forge-67.0.8', 'forge-67.0.8'].find { candidate ->
             new File(runtime, "versions/${candidate}/${candidate}.json").isFile()
         }
         if (forgeVersionId == null) {
-            throw new GradleException('Official client runtime has no Forge 66.0.0 profile')
+            throw new GradleException('Official client runtime has no Forge 67.0.8 profile')
         }
         File forgeJsonFile = new File(runtime,
                 "versions/${forgeVersionId}/${forgeVersionId}.json")
-        File baseJsonFile = new File(runtime, 'versions/26.3/26.3.json')
-        File baseJar = new File(runtime, 'versions/26.3/26.3.jar')
+        File baseJsonFile = new File(runtime, 'versions/26.4/26.4.json')
+        File baseJar = new File(runtime, 'versions/26.4/26.4.jar')
         File nativesDirectory = new File(runtime, "natives/${forgeVersionId}")
         [forgeJsonFile, baseJsonFile, baseJar, new File(runtime, 'libraries'),
                 new File(runtime, 'assets'), nativesDirectory].each {
@@ -328,7 +348,7 @@ tasks.register('packagedClientIntegrationTest') {
 
 tasks.register('packagedRuntimeIntegrationTest') {
     group = 'verification'
-    description = 'Runs the exact official-named jars in official Forge 66 server and client runtimes.'
+    description = 'Runs the exact official-named jars in official Forge 67 server and client runtimes.'
     dependsOn tasks.named('packagedSurfaceIntegrationTest')
     dependsOn tasks.named('packagedClientIntegrationTest')
 }

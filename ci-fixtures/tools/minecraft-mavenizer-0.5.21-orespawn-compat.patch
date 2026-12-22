@@ -364,14 +364,14 @@ index 0000000..4d72d34
 +}
 diff --git a/src/main/resources/META-INF/orespawn/minecraft-source-compatibility.json b/src/main/resources/META-INF/orespawn/minecraft-source-compatibility.json
 new file mode 100644
-index 0000000..702d759
+index 0000000..aa6c8b5
 --- /dev/null
 +++ b/src/main/resources/META-INF/orespawn/minecraft-source-compatibility.json
 @@ -0,0 +1,9 @@
 +{
 +  "schema": 1,
 +  "targets": {
-+    "net.minecraftforge:forge:26.3-66.0.0": {
++    "net.minecraftforge:forge:26.4-67.0.8": {
 +      "expectedApplications": 0,
 +      "rules": []
 +    }
