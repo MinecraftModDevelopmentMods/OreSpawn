@@ -64,7 +64,7 @@ final class GeologyMaterialsScreen extends OreSpawnScreen {
 				searchButtonX + searchButtonWidth + 5, searchY, 85, 20,
 				Component.translatable(showAll ? "button.orespawn.safe_only" : "button.orespawn.show_all"),
 				button -> { showAll = !showAll; page = 0; rebuildWidgets(); }));
-		advanced.visible = tab == MaterialTab.UNASSIGNED;
+		advanced.setVisible(tab == MaterialTab.UNASSIGNED);
 		OreSpawnScreenLayout.explain(advanced,
 				showAll ? "tooltip.orespawn.material.safe_only" : "tooltip.orespawn.material.show_all");
 
@@ -109,12 +109,12 @@ final class GeologyMaterialsScreen extends OreSpawnScreen {
 				addX - addWidth - 5, controlsY, addWidth, 20,
 				Component.translatable("button.orespawn.ore_sources"),
 				button -> minecraft.gui.setScreen(new OreSourceListScreen(this, session))));
-		sources.visible = tab == MaterialTab.ORES;
+		sources.setVisible(tab == MaterialTab.ORES);
 		OreSpawnScreenLayout.explain(sources, "tooltip.orespawn.ore_sources");
 		Button add = addRenderableWidget(OreSpawnScreenLayout.button(this, font,
 				addX, controlsY, addWidth, 20,
 				Component.translatable("button.orespawn.add_block"), button -> openBlockPicker()));
-		add.visible = tab != MaterialTab.UNASSIGNED;
+		add.setVisible(tab != MaterialTab.UNASSIGNED);
 		OreSpawnScreenLayout.explain(add, "tooltip.orespawn.material.add_block");
 		int doneWidth = Math.min(150, contentWidth);
 		addRenderableWidget(OreSpawnScreenLayout.plainButton((width - doneWidth) / 2, height - 28, doneWidth, 20,

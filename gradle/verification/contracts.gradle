@@ -1,4 +1,41 @@
 // Portable commands and cold-bootstrap assumptions.
+
+tasks.matching { it.name == 'neoFormDecompile' }.configureEach {
+    // Include these settings in both Gradle and NeoGradle's cache identity.
+    inputs.property('orespawnDecompilerArguments', programArguments)
+    inputs.property('orespawnDecompilerJvmArguments', jvmArguments)
+}
+
+def assertCompleteMinecraftSources = { File directory ->
+    if (!directory.isDirectory()) return
+    File incomplete = fileTree(directory) { include '**/*.java' }.files.find {
+        it.getText('UTF-8').contains("// \$VF: Couldn't be decompiled")
+    }
+    if (incomplete != null) {
+        throw new GradleException("Minecraft decompilation is incomplete: ${incomplete}")
+    }
+}
+
+tasks.register('verifyDevelopmentMinecraftSources') {
+    group = 'verification'
+    description = 'Rejects silent decompiler placeholders in the local development game.'
+    dependsOn tasks.named('classes')
+    doLast {
+        File probe = layout.buildDirectory.dir('minecraft-source-audit-test').get().asFile
+        probe.mkdirs()
+        File source = new File(probe, 'Example.java')
+        source.setText('class Example {}\n', 'UTF-8')
+        assertCompleteMinecraftSources(probe)
+        source.setText("// \$VF: Couldn't be decompiled\n", 'UTF-8')
+        boolean rejected = false
+        try { assertCompleteMinecraftSources(probe) }
+        catch (GradleException expected) { rejected = true }
+        if (!rejected) throw new GradleException('Minecraft source audit accepted an incomplete class')
+        delete probe
+        // CI uses NeoGradle's binary patch mode, so it has no decompiled tree.
+        assertCompleteMinecraftSources(layout.buildDirectory.dir('neoForm').get().asFile)
+    }
+}
 tasks.register('verifyCommandPortability') {
     group = 'verification'
     description = 'Rejects shell-specific wrappers in generic Gradle task execution.'
@@ -21,7 +58,10 @@ tasks.register('verifyColdNeoForgeBootstrapContract') {
         Properties gradleProperties = new Properties()
         file('gradle.properties').withInputStream { gradleProperties.load(it) }
         if (gradleProperties.getProperty('neogradle.subsystems.decompiler.enabled') != null) {
-            throw new GradleException('NeoForge 26.3 must retain its validated binary userdev path')
+            throw new GradleException('NeoForge 26.4 must retain its validated binary userdev path')
+        }
+        if (gradleProperties.getProperty('neogradle.subsystems.decompiler.maxThreads') != '4') {
+            throw new GradleException('Keep the qualified four-worker Minecraft decompiler limit')
         }
 
         String workflow = file('.github/workflows/ci.yml').getText('UTF-8')
@@ -64,6 +104,7 @@ tasks.register('verifyColdNeoForgeBootstrapContract') {
 }
 
 tasks.named('check') {
+    dependsOn tasks.named('verifyDevelopmentMinecraftSources')
     dependsOn tasks.named('verifyCommandPortability')
     dependsOn tasks.named('verifyMavenCoordinates')
     dependsOn tasks.named('verifyColdNeoForgeBootstrapContract')

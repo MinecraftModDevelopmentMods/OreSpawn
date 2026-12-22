@@ -163,6 +163,7 @@ runs {
         runType 'client'
         workingDirectory layout.buildDirectory.dir('client-integration-run')
         systemProperty 'clientprobe.enabled', 'true'
+        systemProperty 'clientprobe.hidden', 'true'
         argument '--width'
         argument '854'
         argument '--height'
@@ -181,6 +182,7 @@ runs {
         workingDirectory layout.buildDirectory.dir('client-ore-sources-run')
         systemProperty 'clientprobe.enabled', 'true'
         systemProperty 'clientprobe.sharedOres', 'true'
+        systemProperty 'clientprobe.hidden', 'true'
         arguments.addAll '--width', '854', '--height', '530'
         modSource project.sourceSets.main
     }

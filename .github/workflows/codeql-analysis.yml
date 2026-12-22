@@ -3,11 +3,11 @@ name: CodeQL
 on:
   push:
     branches:
-      - master-26.3-neo
+      - master-26.4-neo
       - 'feature/**'
   pull_request:
     branches:
-      - master-26.3-neo
+      - master-26.4-neo
   schedule:
     - cron: '43 7 * * 4'
 

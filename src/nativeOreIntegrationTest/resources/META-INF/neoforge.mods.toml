@@ -16,6 +16,6 @@ side="BOTH"
 [[dependencies.nativeoreprobe]]
 modId="minecraft"
 type="required"
-versionRange="[26.3]"
+versionRange="[26.4]"
 ordering="NONE"
 side="BOTH"

@@ -31,7 +31,11 @@ files from an earlier import.
 The client, future-provider, biome-replacement, packaged-runtime and performance
 checks are separate opt-in gates; their required runtime paths are described
 beside those tasks. Use Java 25 and
-the branch's configured Gradle cache for NeoForge 26.3.
+the branch's configured Gradle cache for NeoForge 26.4.
+
+Minecraft source preparation uses four decompiler workers to stay within its
+memory budget on larger machines. The build rejects incomplete decompiler
+output instead of leaving a partially working development game in Eclipse.
 
 `nativeOreIntegrationTest` requires
 `-PpackagedNeoForgeServerRuntime=<official server installation>`. To test a

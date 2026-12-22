@@ -1,6 +1,7 @@
 package zone.moddev.mc.orespawn.worldgen;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -31,7 +32,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeSource;
-import net.minecraft.world.level.biome.BiomeResolver;
+import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.biome.FeatureSorter;
+import net.minecraft.world.level.biome.FixedBiomeSource;
+import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
+import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
+import net.minecraft.world.level.biome.NoiseBiomeResolver;
 import net.minecraft.world.level.biome.Climate;
 import zone.moddev.mc.orespawn.test.MinecraftTestBootstrap;
 import zone.moddev.mc.orespawn.worldgen.BakedBiomeWorldgen.Palette;
@@ -44,13 +50,59 @@ class BiomePaletteOrderingTest {
 		if (registry == null) {
 			MappedRegistry<Biome> named = new MappedRegistry<>(Registries.BIOME, Lifecycle.stable());
 			var vanilla = VanillaRegistries.createWorldLookup().lookupOrThrow(Registries.BIOME);
-			for (String id : new String[] { "minecraft:plains", "minecraft:desert", "minecraft:forest" }) {
+			for (String id : new String[] { "minecraft:plains", "minecraft:desert", "minecraft:forest",
+					"minecraft:cold_ocean", "minecraft:basalt_deltas" }) {
 				ResourceKey<Biome> key = ResourceKey.create(Registries.BIOME, Identifier.parse(id));
 				named.register(key, vanilla.getOrThrow(key).value(), net.minecraft.core.RegistrationInfo.BUILT_IN);
 			}
 			registry = named.freeze();
 		}
 		return registry;
+	}
+
+	@Test void decorationsFollowTheReplacementEvenAfterTheGeneratorHasBeenValidated() {
+		var ocean = biomes().getOrThrow(Biomes.COLD_OCEAN);
+		var deltas = biomes().getOrThrow(Biomes.BASALT_DELTAS);
+		var original = new FixedBiomeSource(ocean);
+		var settings = VanillaRegistries.createWorldLookup().lookupOrThrow(Registries.NOISE_SETTINGS)
+				.getOrThrow(NoiseGeneratorSettings.OVERWORLD);
+		var generator = new NoiseBasedChunkGenerator(original, settings);
+		generator.validate();
+		var nativeSteps = generator.featuresPerStep.get();
+		assertFalse(covers(nativeSteps, deltas));
+		BiomeWorldgenManager.setBiomeSource(generator, new FixedBiomeSource(ocean));
+		assertSame(nativeSteps, generator.featuresPerStep.get());
+
+		JsonObject profile = root();
+		profile.getAsJsonObject("biome_palettes").add("orespawn:ui/biome_overrides/minecraft_overworld",
+				palette("minecraft:basalt_deltas", "minecraft:cold_ocean"));
+		var palettes = BiomeWorldgenManager.bakePalettes(profile, biomes(),
+				Identifier.parse("minecraft:overworld"), new IdentityHashMap<>());
+		var source = new BiomeOverlaySource(original, palettes, -4965128775892001975L);
+		BiomeWorldgenManager.setBiomeSource(generator, source);
+		assertSame(deltas.value(), biomeAt(source, new BlockPos(-76, 64, -92)));
+		assertTrue(covers(generator.featuresPerStep.get(), deltas));
+		assertTrue(covers(generator.featuresPerStep.get(), ocean));
+
+		generator.refreshFeaturesPerStep();
+		assertTrue(covers(generator.featuresPerStep.get(), deltas));
+		BiomeWorldgenManager.setBiomeSource(generator, original);
+		assertEquals(nativeSteps.stream().map(FeatureSorter.StepFeatureData::features).toList(),
+				generator.featuresPerStep.get().stream().map(FeatureSorter.StepFeatureData::features).toList());
+	}
+
+	// Match the lookup Minecraft uses for each feature during chunk decoration.
+	private static boolean covers(List<FeatureSorter.StepFeatureData> steps, Holder<Biome> biome) {
+		var features = biome.value().getGenerationSettings().features();
+		for (int step = 0; step < features.size(); step++) {
+			for (var feature : features.get(step)) {
+				if (step >= steps.size()) return false;
+				var data = steps.get(step);
+				int index = data.indexMapping().applyAsInt(feature.value());
+				if (index < 0 || data.features().get(index) != feature.value()) return false;
+			}
+		}
+		return true;
 	}
 
 	@Test void ordinaryPalettesKeepTheirOrderAndTheUiOverrideRunsLast() {
@@ -157,7 +209,7 @@ class BiomePaletteOrderingTest {
 		ConstantBiomeProvider(Biome biome) { this(Holder.direct(biome)); }
 		private ConstantBiomeProvider(Holder<Biome> biome) { this.biome = biome; }
 		@Override protected Stream<Holder<Biome>> collectPossibleBiomes() { return Stream.of(biome); }
-		@Override public BiomeResolver createResolver(Climate.Sampler sampler) {
+		@Override public NoiseBiomeResolver createResolver(Climate.Sampler sampler) {
 			return (x, y, z) -> biome;
 		}
 		@Override protected com.mojang.serialization.MapCodec<? extends BiomeSource> codec() {

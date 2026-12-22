@@ -1,6 +1,37 @@
 // Test isolation and runtime log checks shared by the development gates.
 def mineralogy5OracleJar = project.ext.oreSpawnBuild.mineralogy5OracleJar
 
+// Minecraft lists both Windows native classifiers without architecture rules.
+// FML gives those jars the same module name, so the last one can hide the
+// correct DLL. Keep only the host architecture in development and Eclipse.
+def acceptsNativeArchitecture = { String name, String architecture ->
+    if (!name.startsWith('lwjgl') || !name.contains('-natives-')) return true
+    boolean arm = architecture in ['aarch64', 'arm64']
+    boolean nativeArm = name.contains('-arm64')
+    return arm == nativeArm
+}
+project.ext.oreSpawnBuild.acceptsNativeArchitecture = acceptsNativeArchitecture
+tasks.withType(JavaExec).configureEach {
+    doFirst {
+        classpath = classpath.filter {
+            acceptsNativeArchitecture(it.name, System.getProperty('os.arch'))
+        }
+    }
+}
+
+tasks.register('verifyNativeArchitectureSelection') {
+    group = 'verification'
+    doLast {
+        ['amd64', 'x86_64', 'aarch64', 'arm64'].each { architecture ->
+            boolean arm = architecture in ['aarch64', 'arm64']
+            assert acceptsNativeArchitecture('lwjgl-jemalloc-3.4.3.jar', architecture)
+            assert acceptsNativeArchitecture('lwjgl-jemalloc-3.4.3-natives-windows.jar', architecture) == !arm
+            assert acceptsNativeArchitecture('lwjgl-jemalloc-3.4.3-natives-windows-arm64.jar', architecture) == arm
+        }
+    }
+}
+tasks.named('check') { dependsOn 'verifyNativeArchitectureSelection' }
+
 // Prepare only disposable runs. A manual profile's settings always belong to its user.
 def prepareTestNeoForgeConfig = { File runDirectory ->
     String buildRoot = layout.buildDirectory.get().asFile.canonicalPath + File.separator
@@ -10,7 +41,7 @@ def prepareTestNeoForgeConfig = { File runDirectory ->
     File config = new File(runDirectory, 'config/fml.toml')
     if (!config.exists()) {
         config.parentFile.mkdirs()
-        config.setText(file('ci-fixtures/config/neoforge-26.3-fml.toml').getText('UTF-8'), 'UTF-8')
+        config.setText(file('ci-fixtures/config/neoforge-26.4-fml.toml').getText('UTF-8'), 'UTF-8')
     }
 }
 

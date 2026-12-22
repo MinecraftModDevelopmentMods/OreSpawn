@@ -1,7 +1,6 @@
 package zone.moddev.mc.orespawn.worldgen;
 
 import net.minecraft.core.Holder;
-import net.minecraft.core.QuartPos;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeResolver;
 
@@ -15,7 +14,7 @@ public final class TerrainBiomeLookup {
 
 	public static Holder<Biome> atBlock(BiomeResolver source,
 			int blockX, int blockY, int blockZ) {
-		return source.getNoiseBiome(QuartPos.fromBlock(blockX),
-				QuartPos.fromBlock(blockY), QuartPos.fromBlock(blockZ));
+		// The runtime resolver takes block coordinates; the source's noise resolver does not.
+		return source.getBiome(blockX, blockY, blockZ);
 	}
 }

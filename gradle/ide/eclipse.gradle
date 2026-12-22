@@ -23,7 +23,9 @@ eclipse {
                 def libraryPaths = new LinkedHashSet<String>()
                 classpath.entries = classpath.entries.findAll { entry ->
                     !(entry instanceof org.gradle.plugins.ide.eclipse.model.Library)
-                            || libraryPaths.add(entry.path)
+                            || (project.ext.oreSpawnBuild.acceptsNativeArchitecture(
+                                    new File(entry.path).name, System.getProperty('os.arch'))
+                            && libraryPaths.add(entry.path))
                 }
                 classpath.entries.findAll { entry ->
                     entry instanceof org.gradle.plugins.ide.eclipse.model.Output
@@ -127,6 +129,12 @@ tasks.register('verifyEclipseProductionClasspath') {
             throw new GradleException('Eclipse must consume only Gradle-processed production resources')
         }
         def classpathXml = new XmlSlurper(false, false).parse(eclipseClasspath)
+        def wrongNative = classpathXml.classpathentry.findAll { it.@kind.text() == 'lib' }
+                .find { !project.ext.oreSpawnBuild.acceptsNativeArchitecture(
+                        new File(it.@path.text()).name, System.getProperty('os.arch')) }
+        if (wrongNative.size() != 0) {
+            throw new GradleException("Eclipse contains a native library for another architecture: ${wrongNative.@path}")
+        }
         String defaultOutput = classpathXml.classpathentry
                 .find { it.@kind.text() == 'output' }.@path.text()
         Map<String, String> expectedSourceOutputs = [

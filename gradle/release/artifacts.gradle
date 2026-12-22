@@ -26,11 +26,11 @@ tasks.named('assemble') {
 tasks.register('verifyReleaseConfiguration') {
     group = 'verification'
     doLast {
-        if (project.mod_version != '4.1.1.2603002'
+        if (project.mod_version != '4.1.1.2604002'
                 || project.mod_group_id != expectedMavenGroup
-                || project.minecraft_version != '26.3'
-                || project.neo_version != '26.3.0.1-beta') {
-            throw new GradleException('Unexpected OreSpawn NeoForge 26.3 release identity')
+                || project.minecraft_version != '26.4'
+                || project.neo_version != '26.4.0.34-beta') {
+            throw new GradleException('Unexpected OreSpawn NeoForge 26.4 release identity')
         }
         if (project.loader_name != 'neoforge' || project.loader_code != '2'
                 || project.java_version != '25' || project.gradle_java_version != '25'
@@ -39,9 +39,9 @@ tasks.register('verifyReleaseConfiguration') {
             throw new GradleException('Unexpected dispatcher or Java target metadata')
         }
         List<String> expectedPublicArtifacts = [
-                'OreSpawn-4.1.1.2603002.jar',
-                'OreSpawn-4.1.1.2603002-sources.jar',
-                'OreSpawn-4.1.1.2603002-javadoc.jar'
+                'OreSpawn-4.1.1.2604002.jar',
+                'OreSpawn-4.1.1.2604002-sources.jar',
+                'OreSpawn-4.1.1.2604002-javadoc.jar'
         ]
         if (base.archivesName.get() != expectedMavenArtifact
                 || expectedReleaseFiles.get().collect { it.toString() } != expectedPublicArtifacts) {
@@ -182,8 +182,13 @@ tasks.register('verifyReleaseArtifacts') {
                     .getText(StandardCharsets.UTF_8.name())
             if (!metadata.contains('modId="orespawn"')
                     || !metadata.contains("version=\"${project.version}\"")
-                    || !metadata.contains('versionRange="[26.3.0.1-beta,26.4)"')) {
+                    || !metadata.contains('versionRange="[26.4.0.34-beta,26.4.1)"')) {
                 throw new GradleException('Packaged NeoForge metadata is incorrect')
+            }
+            def pack = new groovy.json.JsonSlurper().parseText(
+                    zip.getInputStream(zip.getEntry('pack.mcmeta')).getText(StandardCharsets.UTF_8.name())).pack
+            if (pack.max_format != 129 || pack.min_format != [104, 0]) {
+                throw new GradleException("Unexpected Minecraft 26.4 pack formats: ${pack}")
             }
             String transformer = zip.getInputStream(zip.getEntry('META-INF/accesstransformer.cfg'))
                     .getText(StandardCharsets.UTF_8.name())
@@ -191,6 +196,8 @@ tasks.register('verifyReleaseArtifacts') {
                     .collect { it.replaceFirst(/\s*#.*/, '').trim() }.findAll { !it.isEmpty() }
             List<String> expectedRules = [
                     'public-f net.minecraft.world.level.chunk.ChunkGenerator biomeSource',
+                    'public-f net.minecraft.world.level.chunk.ChunkGenerator featuresPerStep',
+                    'public net.minecraft.world.level.chunk.ChunkGenerator generationSettingsGetter',
                     'public-f net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator globalFluidPicker',
                     'public-f net.minecraft.world.level.biome.Biome generationSettings',
                     'public net.minecraft.client.gui.screens.worldselection.CreateWorldScreen tabManager',

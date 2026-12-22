@@ -24,7 +24,6 @@ public final class OreSpawnBiomeModifier implements BiomeModifier {
 	private OreSpawnBiomeModifier() {
 	}
 
-	@Override
 	public void modify(Holder<Biome> biome, Phase phase, BiomeInfo.Builder builder) {
 		if (phase == Phase.ADD && !WorldgenBenchmark.isVanillaBaseline()) {
 			apply(builder.getGenerationSettings());
@@ -32,6 +31,7 @@ public final class OreSpawnBiomeModifier implements BiomeModifier {
 	}
 
 	/** Uses the same feature order on newer NeoForge builds that pass registry access. */
+	@Override
 	public void modify(RegistryAccess registries, Holder<Biome> biome,
 			Phase phase, BiomeInfo.Builder builder) {
 		// Keep both signatures: older loaders call the method above, newer loaders call this one.

@@ -120,12 +120,12 @@ final class MainMenuLayoutProbe {
 	}
 
 	private static AbstractWidget named(List<AbstractWidget> controls, String label) {
-		return controls.stream().filter(widget -> widget.visible && widget.getMessage().getString().equals(label))
+		return controls.stream().filter(widget -> widget.isVisible() && widget.getMessage().getString().equals(label))
 				.findFirst().orElseThrow(() -> new IllegalStateException("Missing main-menu action: " + label));
 	}
 
 	private static void assertFits(List<AbstractWidget> controls, int left, int top, int right, int bottom) {
-		List<AbstractWidget> visible = controls.stream().filter(widget -> widget.visible).toList();
+		List<AbstractWidget> visible = controls.stream().filter(widget -> widget.isVisible()).toList();
 		for (int index = 0; index < visible.size(); index++) {
 			AbstractWidget widget = visible.get(index);
 			if (widget.getX() < left || widget.getY() < top || widget.getX() + widget.getWidth() > right

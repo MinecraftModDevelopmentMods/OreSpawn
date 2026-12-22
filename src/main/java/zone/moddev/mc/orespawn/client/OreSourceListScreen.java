@@ -154,7 +154,7 @@ final class OreSourceListScreen extends OreSpawnScreen {
 				return groupTooltip(groups.get(index));
 			}
 
-			@Override protected int rowActionWidth(int index) { return 16; }
+			@Override protected int rowActionWidth(int index) { return groups.get(index).preview ? 0 : 16; }
 
 			@Override protected void drawRowAction(Minecraft minecraft, int index,
 					int x, int y, int actionWidth, int rowHeight, boolean hovered) {
@@ -181,6 +181,7 @@ final class OreSourceListScreen extends OreSpawnScreen {
 
 	private void initOutputs(final OreSourceGroup group) {
 		if (group == null) {
+			outputList = null;
 			visibleCandidates = java.util.Collections.emptyList();
 			return;
 		}
@@ -200,6 +201,7 @@ final class OreSourceListScreen extends OreSpawnScreen {
 					outputScroll = 0;
 					rebuild();
 				}));
+		modeButton.active = !group.preview;
 		OreSpawnScreenLayout.explain(this, modeButton, "tooltip.orespawn.ore_source.output_mode");
 		if (acceptWidth > 0) {
 			Button accept = addButton(OreSpawnScreenLayout.button(this, font,
@@ -274,7 +276,7 @@ final class OreSourceListScreen extends OreSpawnScreen {
 				weight.setMaxLength(12);
 				weight.setValue(formatWeight(group.outputs.get(candidate.sourceId)));
 				weight.active = candidate.loaded && !candidate.enrichment;
-				weight.visible = false;
+				weight.setVisible(false);
 				weights.put(candidate.sourceId, weight);
 			}
 		}
@@ -287,8 +289,8 @@ final class OreSourceListScreen extends OreSpawnScreen {
 			TextFieldWidget weight = weights.get(candidate.sourceId);
 			if (weight == null) continue;
 			int y = outputList.rowY(index);
-			weight.visible = y >= 0;
-			if (weight.visible) weight.setBounds(outputList.contentRight() - 45, y + 1, 42, 14);
+			weight.setVisible(y >= 0);
+			if (weight.isVisible()) weight.setBounds(outputList.contentRight() - 45, y + 1, 42, 14);
 		}
 	}
 
@@ -477,7 +479,7 @@ final class OreSourceListScreen extends OreSpawnScreen {
 			drawCenteredString(font, OreSpawnScreenLayout.fit(font,
 					Component.literal(error), width - 24), width / 2, height - 39, 0xFFFF5555);
 		}
-		if (selected(orderedGroups()) == null) {
+		if (outputList == null) {
 			int messageY = CONTENT_TOP + 10;
 			for (FormattedCharSequence line : font.split(
 					Component.translatable("label.orespawn.ore_source.none"),
