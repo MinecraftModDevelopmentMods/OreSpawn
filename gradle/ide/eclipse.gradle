@@ -71,7 +71,7 @@ task syncForge66EclipseLaunches(dependsOn: compileSurfaceIntegrationTestMod) {
                             "<stringAttribute key=\"org.eclipse.jdt.launching.WORKING_DIRECTORY\" value=\"${surfaceIntegrationRunDirectory.absolutePath}\"/>"))
             launch.setText(text, 'UTF-8')
         }
-        // Inherit Forge 66's launcher, metadata, mappings, assets and JRE.
+        // Inherit Forge 67's launcher, metadata, mappings, assets and JRE.
         def parser = new groovy.xml.XmlParser(false, false)
         parser.setTrimWhitespace(true)
         def manual = parser.parse(file('runClient.launch'))
@@ -122,7 +122,7 @@ eclipse {
         downloadJavadoc = true
         defaultOutputDir = file('bin/default')
         file.whenMerged { classpath ->
-            // ForgeGradle 7 models Forge 66's merged Gradle output as
+            // ForgeGradle 7 models Forge 67's merged Gradle output as
             // build/sourceSets with main/test children. Eclipse rejects a
             // source output nested below the default output, so keep Gradle's
             // merged directories as inputs while compiling Eclipse sources to
@@ -257,7 +257,7 @@ tasks.register('verifyEclipseProductionClasspath') {
                 .toSet()
         if (!legacyLwjglArtifacts.isEmpty()) {
             throw new GradleException(
-                    "Forge 26.3 Eclipse classpath contains legacy LWJGL 2 artifacts: ${legacyLwjglArtifacts}")
+                    "Forge 26.4 Eclipse classpath contains legacy LWJGL 2 artifacts: ${legacyLwjglArtifacts}")
         }
         File eclipseClasspath = file('.classpath')
         if (!eclipseClasspath.isFile()) {
@@ -339,7 +339,7 @@ tasks.register('verifyEclipseProductionClasspath') {
                 throw new GradleException("${name} is not a production-only OreSpawn launch")
             }
             if (!contents.contains("MOD_CLASSES\" value=\"${expectedModClasses}\"")) {
-                throw new GradleException("${name} does not use Forge 66's merged Buildship output")
+                throw new GradleException("${name} does not use Forge 67's merged Buildship output")
             }
         }
     }
@@ -434,7 +434,7 @@ def requiredClientArguments = [
 def verifyClientBootstrap = { Map launch ->
     if (launch.mainClass != 'net.minecraftforge.launcher.Main'
             || launch.environment.MCP_MAPPINGS != "${mapping_channel}_${mapping_version}".toString()) {
-        throw new GradleException('The client needs Forge 66 launcher and mapping settings')
+        throw new GradleException('The client needs Forge 67 launcher and mapping settings')
     }
     requiredClientArguments.each { key, expected ->
         int index = launch.arguments.indexOf(key)
@@ -464,7 +464,7 @@ def verifyClientBootstrap = { Map launch ->
 
 tasks.register('oreSourcesClientLaunchContractTest') {
     group = 'verification'
-    description = 'Rejects missing or incorrect Forge 66 client bootstrap arguments.'
+    description = 'Rejects missing or incorrect Forge 67 client bootstrap arguments.'
     dependsOn tasks.named('isolateEclipseProductionRuns')
     doLast {
         Map valid = shared.oreSourcesClientLaunch()

@@ -31,11 +31,11 @@ class Button extends net.minecraft.client.gui.components.Button {
 	}
 
 	@Override
-	protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+	protected void extractContents(GuiGraphicsExtractor graphics) {
 		currentGraphics = graphics;
 		try {
 			if (!(this instanceof CompactScrollList)) extractDefaultSprite(graphics);
-			render(mouseX, mouseY, partialTick);
+			render(graphics.mouseX(), graphics.mouseY(), graphics.partialTicks());
 		} finally {
 			currentGraphics = null;
 		}
@@ -45,7 +45,7 @@ class Button extends net.minecraft.client.gui.components.Button {
 		currentGraphics.centeredText(Minecraft.getInstance().font, getMessage(),
 				getX() + width / 2, getY() + (height - 8) / 2,
 				active ? 0xFFFFFFFF : 0xFFA0A0A0);
-		if (tooltip != null && isHoveredOrFocused()) tooltip.render(this, mouseX, mouseY);
+		if (tooltip != null && (isHovered() || isFocused())) tooltip.render(this, mouseX, mouseY);
 	}
 
 	protected final GuiGraphicsExtractor currentGraphics() {

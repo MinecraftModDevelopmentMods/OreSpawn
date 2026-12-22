@@ -3,6 +3,8 @@ package zone.moddev.mc.orespawn.client;
 import java.util.Collections;
 import java.util.List;
 
+import com.mojang.blaze3d.platform.InputConstants;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -119,7 +121,8 @@ abstract class CompactScrollList extends Button {
 	}
 
 	public boolean mouseClicked(double mouseX, double mouseY, int button) {
-		if (button != 0 || !visible || !active || !contains((int) mouseX, (int) mouseY)) return false;
+		if (button != InputConstants.MOUSE_BUTTON_LEFT || !visible || !active
+				|| !contains((int) mouseX, (int) mouseY)) return false;
 		int x = (int) mouseX;
 		int y = (int) mouseY;
 		if (x >= contentRight()) {
@@ -140,7 +143,7 @@ abstract class CompactScrollList extends Button {
 
 	public boolean mouseReleased(double mouseX, double mouseY, int button) {
 		dragging = false;
-		return button == 0 && contains((int) mouseX, (int) mouseY);
+		return button == InputConstants.MOUSE_BUTTON_LEFT && contains((int) mouseX, (int) mouseY);
 	}
 
 	@Override
@@ -150,7 +153,7 @@ abstract class CompactScrollList extends Button {
 
 	public boolean mouseDragged(double mouseX, double mouseY, int button,
 			double deltaX, double deltaY) {
-		if (!dragging || button != 0) return false;
+		if (!dragging || button != InputConstants.MOUSE_BUTTON_LEFT) return false;
 		dragTo((int) mouseY - dragOffset);
 		return true;
 	}

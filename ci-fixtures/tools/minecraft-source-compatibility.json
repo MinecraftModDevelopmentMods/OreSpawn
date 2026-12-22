@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "targets": {
-    "net.minecraftforge:forge:26.3-66.0.0": {
+    "net.minecraftforge:forge:26.4-67.0.8": {
       "expectedApplications": 0,
       "rules": []
     }

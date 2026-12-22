@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Locale;
 
 import com.google.gson.JsonObject;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -26,7 +27,7 @@ import zone.moddev.mc.orespawn.worldgen.WorldGeologyProfileManager;
 
 /** Checks that the native renderer receives the text, not just empty list widgets. */
 final class EditorTextRenderProbe {
-	// These values are private in 26.3; inspect them without widening the game's access rules.
+	// Inspect the rendered label without changing Minecraft's access rules.
 	private static final Field TEXT = textField("text");
 	private static final Field Y = textField("y");
 	private static final Field COLOR = textField("color");
@@ -93,8 +94,9 @@ final class EditorTextRenderProbe {
 
 		AbstractWidget widget = (AbstractWidget) list;
 		MouseButtonEvent click = new MouseButtonEvent(widget.getX() + 8, widget.getY() + 20,
-				new MouseButtonInfo(0, 0));
-		boolean consumed = widget.mouseClicked(click, false);
+				new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
+		boolean consumed = screen.mouseClicked(click, false);
+		screen.mouseReleased(click);
 		if (!consumed || "minecraft:badlands".equals(field(screen, "selectedId").get(screen))) {
 			throw new IllegalStateException("The native mouse event did not select another biome: consumed="
 					+ consumed + " at=" + click.x() + "," + click.y() + " selected="
@@ -122,7 +124,7 @@ final class EditorTextRenderProbe {
 
 	private static List<GuiTextRenderState> render(Screen screen) {
 		GuiRenderState state = new GuiRenderState();
-		screen.extractRenderState(new GuiGraphicsExtractor(Minecraft.getInstance(), state, -1, -1), -1, -1, 0.0F);
+		screen.extractRenderState(new GuiGraphicsExtractor(Minecraft.getInstance(), state, -1, -1));
 		List<GuiTextRenderState> text = new ArrayList<>();
 		state.forEachText(text::add);
 		return text;

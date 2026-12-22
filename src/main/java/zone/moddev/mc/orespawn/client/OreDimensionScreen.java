@@ -274,9 +274,9 @@ final class OreDimensionScreen extends OreSpawnScreen {
 		for (int i = 0; i < pageButtons.size(); i++) {
 			pageButtons.get(i).active = i != selected.ordinal();
 		}
-		for (AbstractWidget widget : placementWidgets) widget.visible = selected == Page.PLACEMENT;
-		for (AbstractWidget widget : patternWidgets) widget.visible = selected == Page.PATTERN;
-		for (AbstractWidget widget : hostWidgets) widget.visible = selected == Page.HOSTS;
+		for (AbstractWidget widget : placementWidgets) widget.setVisible(selected == Page.PLACEMENT);
+		for (AbstractWidget widget : patternWidgets) widget.setVisible(selected == Page.PATTERN);
+		for (AbstractWidget widget : hostWidgets) widget.setVisible(selected == Page.HOSTS);
 	}
 
 	private void updatePatternControls() {

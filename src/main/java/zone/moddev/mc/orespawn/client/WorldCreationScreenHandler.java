@@ -14,7 +14,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.TabButton;
 import net.minecraft.client.gui.components.tabs.MenuTabBar;
-import net.minecraft.client.gui.components.tabs.Tab;
 import net.minecraft.client.gui.components.tabs.TabManager;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
@@ -57,10 +56,10 @@ public final class WorldCreationScreenHandler {
 			return;
 		}
 
-		List<Tab> tabs = new ArrayList<>();
+		List<TabButton> tabs = new ArrayList<>();
 		for (net.minecraft.client.gui.components.events.GuiEventListener child : original.children()) {
 			if (child instanceof TabButton) {
-				tabs.add(((TabButton) child).tab());
+				tabs.add((TabButton) child);
 			}
 		}
 		if (tabs.isEmpty()) {
@@ -77,10 +76,9 @@ public final class WorldCreationScreenHandler {
 			OreSpawnWorldCreationTab oreSpawnTab = new OreSpawnWorldCreationTab(screen,
 					WorldGeologyProfileManager.pendingNewWorldProfile(),
 					DimensionDiscovery.availableDimensionIds(screen));
-			tabs.add(oreSpawnTab);
-			MenuTabBar replacement = MenuTabBar.builder(tabManager, screen.width)
-					.addTabs(tabs.toArray(new Tab[0]))
-					.build();
+			MenuTabBar.Builder builder = MenuTabBar.builder(tabManager, screen.width);
+			for (TabButton tab : tabs) builder.addTab(tab.getMessage(), tab.tab());
+			MenuTabBar replacement = builder.addTab(Component.literal("OreSpawn"), oreSpawnTab).build();
 			ObfuscationReflectionHelper.setPrivateValue(CreateWorldScreen.class, screen,
 					replacement, TAB_NAVIGATION_BAR_FIELD);
 			event.removeListener(original);

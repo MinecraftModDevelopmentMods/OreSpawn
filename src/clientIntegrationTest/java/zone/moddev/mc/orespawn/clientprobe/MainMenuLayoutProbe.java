@@ -135,13 +135,13 @@ final class MainMenuLayoutProbe {
 
 	private static AbstractWidget named(List<AbstractWidget> controls, String label) {
 		List<AbstractWidget> matches = controls.stream()
-				.filter(widget -> widget.visible && widget.getMessage().getString().equals(label)).toList();
+				.filter(widget -> widget.isVisible() && widget.getMessage().getString().equals(label)).toList();
 		if (matches.size() != 1) throw new IllegalStateException("Expected one main-menu action: " + label);
 		return matches.get(0);
 	}
 
 	private static void assertFits(List<AbstractWidget> controls, int left, int top, int right, int bottom) {
-		List<AbstractWidget> visible = controls.stream().filter(widget -> widget.visible).toList();
+		List<AbstractWidget> visible = controls.stream().filter(widget -> widget.isVisible()).toList();
 		for (int index = 0; index < visible.size(); index++) {
 			AbstractWidget widget = visible.get(index);
 			if (widget.getX() < left || widget.getY() < top || widget.getX() + widget.getWidth() > right

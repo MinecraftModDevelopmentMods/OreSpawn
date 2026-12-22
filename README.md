@@ -1,11 +1,11 @@
 [![Discord](https://img.shields.io/badge/Discord-MMD-green.svg?style=flat&logo=Discord)](https://discord.moddev.zone)
 [![CurseForge downloads](https://cf.way2muchnoise.eu/full_mmd-orespawn_downloads.svg)](https://www.curseforge.com/minecraft/mc-mods/mmd-orespawn)
 [![Supported Minecraft versions](https://cf.way2muchnoise.eu/versions/Minecraft_mmd-orespawn_all.svg)](https://www.curseforge.com/minecraft/mc-mods/mmd-orespawn)
-[![Build, test, and audit](https://github.com/MinecraftModDevelopmentMods/OreSpawn/actions/workflows/ci.yml/badge.svg?branch=master-26.3)](https://github.com/MinecraftModDevelopmentMods/OreSpawn/actions/workflows/ci.yml?query=branch%3Amaster-26.3)
+[![Build, test, and audit](https://github.com/MinecraftModDevelopmentMods/OreSpawn/actions/workflows/ci.yml/badge.svg?branch=master-26.4)](https://github.com/MinecraftModDevelopmentMods/OreSpawn/actions/workflows/ci.yml?query=branch%3Amaster-26.4)
 
 # MMD OreSpawn
 
-OreSpawn 4 is a provider-driven world-generation engine for Minecraft 26.3.
+OreSpawn 4 is a provider-driven world-generation engine for Minecraft 26.4.
 It gives mods and modpacks one place to configure ores, deposit shapes, optional
 rock strata and geomes, provider-owned underground fluid deposits, biome
 palettes and world materials, flat bedrock, and bounded ore retrogen.
@@ -21,8 +21,8 @@ See [retained provider rules](docs/MIGRATION.md#retained-provider-rules).
 This is not the unrelated mod that adds mobs and dimensions under the same
 name.
 
-This branch builds target-qualified version `4.1.2.2603001`: the OreSpawn 4.1
-feature set for Minecraft 26.3 and Forge. See the
+This branch builds target-qualified version `4.1.2.2604001`: the OreSpawn 4.1
+feature set for Minecraft 26.4 and Forge. See the
 [versioning policy](docs/VERSIONS.md) for the encoding and release convention.
 
 ## What Happens When It Is Installed?
@@ -116,7 +116,7 @@ exported to `config/orespawn-guide/` without overwriting existing files.
 
 Run Gradle with Java 25 from the repository root. Install the exact Temurin
 `25.0.3+9` toolchain used to compile production code and test fixtures for
-Minecraft 26.3; the build rejects a different Java 25 toolchain:
+Minecraft 26.4; the build rejects a different Java 25 toolchain:
 
 ```powershell
 .\gradlew.bat clean check build javadoc verifyReleaseArtifacts writeReleaseChecksums --no-daemon
@@ -132,8 +132,8 @@ included in OreSpawn's published jars.
 
 Import or refresh the project with Eclipse Buildship, then run
 `genEclipseRuns` and `verifyEclipseProductionClasspath`. This branch uses
-ForgeGradle 7.0.34, the Gradle 9.7.1 wrapper, Forge 66.0.0, official Minecraft
-26.3 mappings, data-pack format 121.0, and resource-pack format 97.1. Ordinary
+ForgeGradle 7.0.34, the Gradle 9.7.1 wrapper, Forge 67.0.8, official Minecraft
+26.4 mappings, data-pack format 129.0, and resource-pack format 104.0. Ordinary
 Eclipse launches exclude tests and fixtures. Published jars are deterministic and retain Forge 66's official
 runtime names, are audited for their three access-transformer rules and contents, and
 accompanied by SHA-256 checksums.

@@ -30,12 +30,12 @@ def finalTasks = []
         dependsOn shared.releaseJar, packagedJar
         doLast {
             // This directory is build-owned; no manual saves are used here.
-            delete runDirectory
+            shared.resetTestRunDirectory(runDirectory)
             runDirectory.mkdirs()
             if (!serverRuntime.isPresent()) {
-                throw new GradleException('Pass -PpackagedForgeServerRuntime=<official Forge 66 installation>')
+                throw new GradleException('Pass -PpackagedForgeServerRuntime=<official Forge 67 installation>')
             }
-            shared.stageForge66Runtime(file(serverRuntime.get()), runDirectory)
+            shared.stageForgeRuntime(file(serverRuntime.get()), runDirectory)
             shared.prepareTestForgeConfig(runDirectory)
             copy {
                 from comparisonJar.isPresent() ? file(comparisonJar.get()) : shared.releaseJar
@@ -65,12 +65,12 @@ max-tick-time=-1
             dependsOn dependency
             doFirst {
                 if (!serverRuntime.isPresent()) {
-                    throw new GradleException('Pass -PpackagedForgeServerRuntime=<official Forge 66 installation>')
+                    throw new GradleException('Pass -PpackagedForgeServerRuntime=<official Forge 67 installation>')
                 }
                 workingDir runDirectory
                 // One generation worker makes independent host-form runs comparable.
                 // Ordinary runtime and performance checks keep their normal worker count.
-                commandLine shared.forge66ServerCommand(file(serverRuntime.get()), runDirectory,
+                commandLine shared.forgeServerCommand(file(serverRuntime.get()), runDirectory,
                         ['-XX:ActiveProcessorCount=2',
                          "-Dnativeoreprobe.phase=${phase.toLowerCase()}",
                          "-Dnativeoreprobe.manage=${managed}",

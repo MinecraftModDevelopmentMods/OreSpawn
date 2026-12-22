@@ -1,3 +1,11 @@
+Version 4.1.2.2604001
+
+* Updated OreSpawn for Minecraft 26.4 and Forge 67.0.8.
+* Fixed a crash when replacing a biome with one from another dimension.
+* Fixed clicks in the biome list and other scrolling lists.
+* Show All now lists vanilla ores before you load a world, even with
+  Manage Vanilla Ores switched off.
+
 Version 4.1.2.2603001
 
 * Keep weighted ore mixtures working below Y=0 when no deep override is set.

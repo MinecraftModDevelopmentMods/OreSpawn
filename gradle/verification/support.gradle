@@ -54,13 +54,13 @@ tasks.register('verifyMavenizerCompatibilityFixture') {
         }
 
         def parsed = new JsonSlurper().parse(mavenizerRuleManifest.asFile)
-        String target = 'net.minecraftforge:forge:26.3-66.0.0'
+        String target = 'net.minecraftforge:forge:26.4-67.0.8'
         if (parsed.schema != 1 || parsed.targets.keySet() != [target] as Set) {
             throw new GradleException('Mavenizer target-rule manifest has unexpected targets or schema')
         }
         def forgeRules = parsed.targets[target]
         if (forgeRules.expectedApplications != 0 || !forgeRules.rules.isEmpty()) {
-            throw new GradleException('Forge 66 Mavenizer target must be an explicit zero-rule qualification')
+            throw new GradleException('Forge 67 Mavenizer target must be an explicit zero-rule qualification')
         }
 
         ZipFile fixtureJar = new ZipFile(mavenizerCompatibilityJar.asFile)
@@ -108,7 +108,7 @@ tasks.register('verifyMavenizerCompatibilityFixture') {
         String licenseText = mavenizerLicense.asFile.getText('UTF-8')
         if (!readme.contains('6968241ce7a0a902cdc1c534b976e8373a423091')
                 || !readme.contains('Temurin `25.0.3+9`')
-                || !readme.contains('26.3-66.0.0')) {
+                || !readme.contains('26.4-67.0.8')) {
             throw new GradleException('Mavenizer provenance, target, or Java 25 build instructions are incomplete')
         }
         if (!patchText.contains('SourceCompatibilityPatcher.java')
@@ -190,6 +190,7 @@ def acceptedForge66LogNoise = [
         ~/^java\.lang\.UnsupportedOperationException: Native access \(restricted methods\) is not enabled for the io\.netty\.common module\.$/
 ]
 def packagedOfflineAuthenticationNoise = [
+		~/^java\.util\.concurrent\.CompletionException: MinecraftClientHttpException\[type=HTTP_ERROR, status=401, response=null\]$/,
         ~/\/ERROR\] \[net\.minecraft\.client\.Minecraft\/\]: Failed to fetch user properties$/,
         ~/\/ERROR\] \[net\.minecraft\.client\.multiplayer\.AccountProfileKeyPairManager\/\]: Failed to retrieve profile key pair$/,
         ~/^com\.mojang\.authlib\.exceptions\.InvalidCredentialsException: Status: 401$/,
@@ -203,11 +204,12 @@ def packagedOfflineAuthenticationNoise = [
 def isolatedClientAuthNoise = packagedOfflineAuthenticationNoise + [
         ~/^com\.mojang\.realmsclient\.exception\.RealmsServiceException: Realms authentication error with message 'java\.lang\.RuntimeException: Failed to parse into SignedJWT: 0'$/
 ]
-// Forge 66/Minecraft 26.3 asks OSHI for Windows performance counters while
-// preloading its system report. Two plain Forge servers with empty mods
-// directories reproduced these exact signatures on this host and continued
-// to Done. Keep the exception scoped to Windows runtime processes that opt in;
-// the same ERROR remains a failure everywhere else.
+// Minecraft 26.4 can skip the hardware and software sections on both Linux
+// and Windows. Only accept this exception directly after that report warning.
+def systemReportWarning = ~/^(?:\[[^\]]+\] )?\[main\/WARN\] \[net\.minecraft\.SystemReport\/\]: Failed retrieving info for group (?:hardware|software)$/
+def missingSystemInfoProvider = 'java.lang.IllegalStateException: No SystemInfoProvider found. Add oshi-core or oshi-core-ffm as a dependency, or use oshi-common alone if on Linux or NetBSD (native-free provider).'
+
+// Missing Windows performance counters are a separate, Windows-only issue.
 def windowsOshiSystemReportNoise = [
         ~/\/ERROR\] \[oshi\.driver\.windows\.registry\.HkeyPerformanceDataUtil\/\]: Unable to locate English counter names in registry Perflib 009\. Counters may need to be rebuilt: $/,
         ~/^com\.sun\.jna\.platform\.win32\.Win32Exception: The parameter is incorrect\.$/,
@@ -242,6 +244,7 @@ def assertRuntimeLogsClean = { File runDirectory, String context, Set priorCrash
             .findAll { it.isFile() }.each { File log ->
         int lineNumber = 0
         boolean profileLookupTimedOut = false
+        boolean reportingSystemInfo = false
         log.eachLine('UTF-8') { String line ->
             lineNumber++
             if (line ==~ /^\[.*\/(?:TRACE|DEBUG|INFO|WARN|ERROR|FATAL)\].*/) profileLookupTimedOut = false
@@ -250,6 +253,8 @@ def assertRuntimeLogsClean = { File runDirectory, String context, Set priorCrash
             boolean unexpectedSeverity = line ==~ /.*\/(?:ERROR|FATAL)\].*/
             boolean knownNoise = acceptedForge66LogNoise.any { line =~ it }
                     || contextNoise.any { line =~ it } || profileTimeoutRoot || profileTimeoutCause
+                    || (reportingSystemInfo && line == missingSystemInfoProvider)
+            reportingSystemInfo = line ==~ systemReportWarning
             boolean exceptionRoot = line ==~ /^(?:Caused by: )?[A-Za-z_$][A-Za-z0-9_.$]*(?:Exception|Error)(?::.*)?$/
             if (exceptionRoot) profileLookupTimedOut = profileTimeoutRoot || profileTimeoutCause
             boolean fatalText = line.contains('Encountered an unexpected exception') ||
@@ -273,7 +278,7 @@ def assertRuntimeLogsClean = { File runDirectory, String context, Set priorCrash
     }
 }
 
-// Match Forge 66's FMLConfig defaults before its file watcher starts.
+// Match Forge 67's FMLConfig defaults before its file watcher starts.
 // Existing files and manual game directories must never be overwritten.
 def prepareTestForgeConfig = { File directory ->
     String buildRoot = layout.buildDirectory.get().asFile.canonicalPath + File.separator
@@ -326,6 +331,7 @@ task runtimeLogScannerTest {
                 '[Download-2/ERROR] [net.minecraft.client.Minecraft/]: Failed to fetch user properties\n'
                 + '[Download-2/ERROR] [net.minecraft.client.multiplayer.AccountProfileKeyPairManager/]: Failed to retrieve profile key pair\n'
                 + 'com.mojang.authlib.exceptions.InvalidCredentialsException: Status: 401\n'
+                + 'java.util.concurrent.CompletionException: MinecraftClientHttpException[type=HTTP_ERROR, status=401, response=null]\n'
                 + 'Caused by: com.mojang.authlib.exceptions.MinecraftClientHttpException: Status: 401\n'
                 + '[Download-2/ERROR] [com.mojang.realmsclient.client.RealmsClient/]: Failed to fetch Realms feature flags\n'
                 + "com.mojang.realmsclient.exception.RealmsServiceException: Realms authentication error with message 'java.lang.RuntimeException: Failed to parse into SignedJWT: validation-token'\n"
@@ -353,6 +359,22 @@ task runtimeLogScannerTest {
         catch (GradleException expected) { rejectedOutsideWindowsRuntime = true }
         if (!rejectedOutsideWindowsRuntime) {
             throw new GradleException('Runtime scanner accepted Windows OSHI noise globally')
+        }
+        File latest = new File(logs, 'latest.log')
+        String report = '[22Dec2026 09:26:37.745] [main/WARN] [net.minecraft.SystemReport/]: Failed retrieving info for group '
+        String missingProvider = 'java.lang.IllegalStateException: No SystemInfoProvider found. Add oshi-core or oshi-core-ffm as a dependency, or use oshi-common alone if on Linux or NetBSD (native-free provider).\n'
+        ['hardware', 'software'].each { group ->
+            latest.setText(report + group + '\n' + missingProvider, 'UTF-8')
+            assertRuntimeLogsClean(probe, 'scanner-system-report', [] as Set)
+        }
+        [missingProvider, report + 'hardware\n\n' + missingProvider,
+         report + 'hardware\njava.lang.IllegalStateException: Failed to start\n',
+         report.replace('/WARN]', '/ERROR]') + 'software\n' + missingProvider].each { sample ->
+            latest.setText(sample, 'UTF-8')
+            boolean caught = false
+            try { assertRuntimeLogsClean(probe, 'scanner-system-report-scope', [] as Set, windowsOshiSystemReportNoise) }
+            catch (GradleException expected) { caught = true }
+            if (!caught) throw new GradleException('Runtime scanner ignored an unrelated system report failure')
         }
         new File(logs, 'latest.log').setText(
                 '[Server thread/WARN]: Tried to assign a mutable BlockPos to tick data...\n', 'UTF-8')
@@ -408,7 +430,7 @@ task runtimeLogScannerTest {
         prepareTestForgeConfig(probe)
         File preparedConfig = new File(probe, 'config/fml.toml')
         if (preparedConfig.readLines('UTF-8').count { it.contains(' = ') } != 14) {
-            throw new GradleException('Incomplete Forge 66 test defaults')
+            throw new GradleException('Incomplete Forge 67 test defaults')
         }
         preparedConfig.setText('maxThreads = 3\n', 'UTF-8')
         prepareTestForgeConfig(probe)

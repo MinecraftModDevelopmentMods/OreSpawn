@@ -13,7 +13,7 @@ import zone.moddev.mc.orespawn.worldgen.BakedBiomeWorldgen.Choice;
 import net.minecraft.core.Holder;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeSource;
-import net.minecraft.world.level.biome.BiomeResolver;
+import net.minecraft.world.level.biome.NoiseBiomeResolver;
 import net.minecraft.world.level.biome.Climate;
 
 /** Delegates biome choice first, then applies pre-baked provider palettes. */
@@ -57,8 +57,8 @@ final class BiomeOverlaySource extends BiomeSource {
 	}
 
 	@Override
-	public BiomeResolver createResolver(Climate.Sampler sampler) {
-		BiomeResolver resolver = delegate.createResolver(sampler);
+	public NoiseBiomeResolver createResolver(Climate.Sampler sampler) {
+		NoiseBiomeResolver resolver = delegate.createResolver(sampler);
 		return (quartX, quartY, quartZ) -> {
 			Holder<Biome> selected = resolver.getNoiseBiome(quartX, quartY, quartZ);
 			for (Palette palette : palettes) {

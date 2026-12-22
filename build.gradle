@@ -37,15 +37,15 @@ def mavenizerLicense = mavenizerToolsDirectory.file('LICENSE-MAVENIZER.txt')
 def mavenizerReadme = mavenizerToolsDirectory.file('README.md')
 def mavenizerFixtureChecksums = [
         (mavenizerCompatibilityJar.asFile):
-                '4150926F33A696B2088AB2675C1C3B45745CE4F9F2DEB31CCD88C9ADC834062F',
+                '7B08594EFC8139638FF0FE49086FAA9D3F919C42C30E5DBD2AE09100536A8322',
         (mavenizerRuleManifest.asFile):
-                '829400D74ECB1BF0CC6107D9980B8328365E3F56D9A5342002D8DF340571BDB7',
+                '9D95B57C6C7188BF1F976FEFED61EF9B0885DFBFBE4DA8540FBA2BF7DB8F5250',
         (mavenizerSourcePatch.asFile):
-                'F1402D730A356589AE46C2483AC10E41062E28A748FEBB72F6CB663A28027A41',
+                'A1080C14A257BD053A11055A3F77F78DFA4C292CB585F34E997E49E4E46003BC',
         (mavenizerLicense.asFile):
                 '20C17D8B8C48A600800DFD14F95D5CB9FF47066A9641DDEAB48DC54AEC96E331',
         (mavenizerReadme.asFile):
-                '45AA8B3238D2E8A873FF49862A8EA1ADDBC186E39655436723C0C85773447D36'
+                'EF457DFD6B4EF9174C90583047401CE1323C4D244DEEF453407E730987855A2D'
 ]
 
 // ForgeGradle invokes Mavenizer during project configuration. Verify the
@@ -106,7 +106,7 @@ java {
 
 // ForgeGradle 7 declares Slime Launcher as Java 8-compatible, but that is a
 // minimum rather than a requirement. Bind it to the qualified target JDK so a
-// clean Forge 66 configuration does not depend on an unrelated Java 8 install.
+// clean Forge 67 configuration does not depend on an unrelated Java 8 install.
 fgtools.configure('slimelauncher') {
     javaLauncher.set(javaToolchains.launcherFor {
         languageVersion = JavaLanguageVersion.of(25)
@@ -134,6 +134,7 @@ tasks.withType(Javadoc).configureEach {
     options.encoding = 'UTF-8'
     options.addStringOption('Xdoclint:none', '-quiet')
     options.addBooleanOption('notimestamp', true)
+    options.addBooleanOption('-no-fonts', true)
 }
 tasks.withType(AbstractArchiveTask).configureEach {
     preserveFileTimestamps = false
@@ -194,7 +195,7 @@ def applyBenchmarkProperties = { run, String defaultRadius, String defaultRepeti
 
 minecraft {
     mappings channel: project.mapping_channel, version: project.mapping_version
-    // Forge 66 uses official runtime naming. ForgeGradle 7 therefore needs no
+    // Forge 67 uses official runtime naming. ForgeGradle 7 therefore needs no
     // reobfuscation task.
     accessTransformer = 'META-INF/accesstransformer.cfg'
     runs {

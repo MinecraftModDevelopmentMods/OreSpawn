@@ -1,6 +1,6 @@
 # Build scripts
 
-The root `build.gradle` describes the Forge 26.3 target, Java toolchain,
+The root `build.gradle` describes the Forge 26.4 target, Java toolchain,
 dependencies, development runs and resources. Longer checks are split by
 responsibility so maintainers can find the relevant task quickly.
 

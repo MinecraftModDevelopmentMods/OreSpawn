@@ -187,6 +187,9 @@ public final class ClientProbeTestMod {
 						break;
 					}
 					if (isScreen(minecraft.gui.screen(), "OreSourceListScreen")) {
+						if (!Boolean.getBoolean("clientprobe.oreSources")) {
+							VanillaOreListProbe.verify(minecraft.gui.screen(), "before_world");
+						}
 						validateCaptions(minecraft.gui.screen());
 						editorRoutes.add("OreSourceListScreen");
 						oreSourcesOpened = true;
@@ -235,6 +238,9 @@ public final class ClientProbeTestMod {
 					}
 					if (minecraft.level != null && minecraft.player != null && reloadWorldFrames >= 8
 							&& stateTicks >= 100) {
+						if (!Boolean.getBoolean("clientprobe.oreSources")) {
+							VanillaOreListProbe.verify(null, "after_reload");
+						}
 						stopIntegratedServer(minecraft);
 						nextState(9);
 					}
@@ -257,7 +263,7 @@ public final class ClientProbeTestMod {
 	private Button nextNavigationButton(CreateWorldScreen root) {
 		for (AbstractWidget widget : widgets(root)) {
 			if (!(widget instanceof Button) || widget instanceof CycleButton
-					|| !widget.visible || !widget.active) continue;
+					|| !widget.isVisible() || !widget.active) continue;
 			Button button = (Button) widget;
 			String caption = ChatFormatting.stripFormatting(button.getMessage().getString());
 			if (!attemptedButtons.add(caption)) continue;
@@ -463,7 +469,7 @@ public final class ClientProbeTestMod {
 
 	private static Button findButton(Screen screen, String captionPrefix) {
 		for (AbstractWidget widget : widgets(screen)) {
-			if (widget instanceof Button && widget.visible && widget.active) {
+			if (widget instanceof Button && widget.isVisible() && widget.active) {
 				String caption = ChatFormatting.stripFormatting(widget.getMessage().getString());
 				if (caption != null && caption.startsWith(captionPrefix)) return (Button) widget;
 			}
@@ -522,7 +528,7 @@ public final class ClientProbeTestMod {
 
 	private static void pressExperimentalProceed(ConfirmExperimentalFeaturesScreen screen) {
 		for (AbstractWidget widget : widgets(screen)) {
-			if (!(widget instanceof Button) || !widget.visible || !widget.active) continue;
+			if (!(widget instanceof Button) || !widget.isVisible() || !widget.active) continue;
 			String caption = ChatFormatting.stripFormatting(widget.getMessage().getString());
 			if (caption != null && caption.equalsIgnoreCase("Proceed")) {
 				((Button) widget).onPress(CONFIRM_INPUT);
@@ -542,7 +548,7 @@ public final class ClientProbeTestMod {
 
 	private static void pressAffirmativeConfirmation(Screen screen, String description) {
 		for (AbstractWidget widget : widgets(screen)) {
-			if (!(widget instanceof Button) || !widget.visible || !widget.active) continue;
+			if (!(widget instanceof Button) || !widget.isVisible() || !widget.active) continue;
 			String caption = ChatFormatting.stripFormatting(widget.getMessage().getString());
 			String lower = caption == null ? "" : caption.toLowerCase(java.util.Locale.ROOT);
 			if (!lower.equals("no") && !lower.equals("cancel") && !lower.equals("back")) {
@@ -594,7 +600,7 @@ public final class ClientProbeTestMod {
 		values.setProperty("reload_rendered", Boolean.toString(reloadWorldFrames >= 8));
 		values.setProperty("world_directory", WORLD_DIRECTORY);
 		try (FileOutputStream output = new FileOutputStream(new File("client-smoke-pass.properties"))) {
-			values.store(output, "OreSpawn Forge 26.3 client integration gate");
+			values.store(output, "OreSpawn Forge 26.4 client integration gate");
 		}
 	}
 
