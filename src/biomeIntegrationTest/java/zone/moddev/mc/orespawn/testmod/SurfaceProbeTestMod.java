@@ -704,7 +704,7 @@ public final class SurfaceProbeTestMod {
 			}
 		}
 		if (water == 0L) {
-			throw new IllegalStateException("NeoForge 26.3 dynamic fluid deposit produced no covered flowing-water blocks");
+			throw new IllegalStateException("Dynamic fluid deposit produced no covered flowing-water blocks");
 		}
 		return water;
 	}

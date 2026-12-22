@@ -29,12 +29,14 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeSource;
+import net.minecraft.world.level.biome.FeatureSorter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.Aquifer;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
+import net.neoforged.neoforge.common.util.Lazy;
 import net.neoforged.neoforge.registries.RegisterEvent;
 
 import org.apache.logging.log4j.LogManager;
@@ -281,13 +283,23 @@ final class BiomeWorldgenManager {
 		while (original instanceof BiomeOverlaySource) {
 			original = ((BiomeOverlaySource) original).delegate();
 		}
-		if (config == null || !config.hasBiomeOverlay()) {
-			generator.biomeSource = original;
-			return;
-		}
-		BiomeOverlaySource overlay =
-				new BiomeOverlaySource(original, config.palettes, level.getSeed());
-		generator.biomeSource = overlay;
+		BiomeSource source = config == null || !config.hasBiomeOverlay()
+				? original : new BiomeOverlaySource(original, config.palettes, level.getSeed());
+		setBiomeSource(generator, source);
+	}
+
+	static void setBiomeSource(ChunkGenerator generator, BiomeSource source) {
+		BiomeSource previous = generator.biomeSource;
+		if (previous == source) return;
+		generator.biomeSource = source;
+		if (previous.possibleBiomes().equals(source.possibleBiomes())) return;
+
+		// The generator's cache captures its original biome source. Invalidating it
+		// alone would still miss features from new biomes, such as Basalt Deltas
+		// in the Overworld. Use the generator's own settings for the new source.
+		generator.featuresPerStep = Lazy.of(() ->
+				FeatureSorter.buildFeaturesPerStep(List.copyOf(source.possibleBiomes()),
+						biome -> generator.generationSettingsGetter.apply(biome).features(), true));
 	}
 
 	private static void installAquiferMaterials(ServerLevel level, DimensionMaterials materials) {

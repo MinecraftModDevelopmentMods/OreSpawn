@@ -188,9 +188,9 @@ final class FluidDepositDimensionScreen extends OreSpawnScreen {
 	private void showPage(Page selected) {
 		page = selected;
 		for (int i = 0; i < pageButtons.size(); i++) pageButtons.get(i).active = i != selected.ordinal();
-		for (AbstractWidget widget : placementWidgets) widget.visible = selected == Page.PLACEMENT;
-		for (AbstractWidget widget : hostWidgets) widget.visible = selected == Page.HOSTS;
-		for (AbstractWidget widget : biomeWidgets) widget.visible = selected == Page.BIOMES;
+		for (AbstractWidget widget : placementWidgets) widget.setVisible(selected == Page.PLACEMENT);
+		for (AbstractWidget widget : hostWidgets) widget.setVisible(selected == Page.HOSTS);
+		for (AbstractWidget widget : biomeWidgets) widget.setVisible(selected == Page.BIOMES);
 	}
 
 	private void openWeights() {

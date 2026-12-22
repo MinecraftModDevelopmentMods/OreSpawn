@@ -19,7 +19,7 @@ class OreSpawnScreenLayoutTest {
 	@Test
 	void sharedScreenOwnsTheFinalRenderOrder() throws NoSuchMethodException {
 		assertTrue(isFinal(OreSpawnScreen.class
-				.getDeclaredMethod("extractRenderState", GuiGraphicsExtractor.class, int.class, int.class, float.class)
+				.getDeclaredMethod("extractRenderState", GuiGraphicsExtractor.class)
 				.getModifiers()));
 	}
 

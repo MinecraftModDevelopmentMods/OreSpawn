@@ -19,11 +19,14 @@ abstract class OreSpawnScreen extends Screen {
 	}
 
 	@Override
-	public final void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+	public final void extractRenderState(GuiGraphicsExtractor graphics) {
+		int mouseX = graphics.mouseX();
+		int mouseY = graphics.mouseY();
+		float partialTick = graphics.partialTicks();
 		currentGraphics = graphics;
 		try {
 			renderBeforeWidgets(graphics);
-			super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+			super.extractRenderState(graphics);
 			renderForeground(graphics, mouseX, mouseY, partialTick);
 			for (var child : children()) {
 				if (child instanceof CompactScrollList list) list.renderTooltip(mouseX, mouseY);

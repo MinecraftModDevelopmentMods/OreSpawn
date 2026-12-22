@@ -471,9 +471,10 @@ final class GeologyEditorSession {
 					displayName, groupDictionary, curated,
 					string(policy, "mode", "keep_separate"), outputMode(policy),
 					string(viewPolicy, "status", "review_required"),
-					candidates, decimalMap(policy, "outputs"), stringMap(policy, "placement_sources"));
+					candidates, decimalMap(policy, "outputs"), stringMap(policy, "placement_sources"), false);
 			if (!bool(policy, "dormant", false)) result.add(group);
 		}
+		addVanillaPreviews(result);
 		Collections.sort(result, (left, right) -> {
 			int name = left.displayName.compareToIgnoreCase(right.displayName);
 			if (name != 0) return name;
@@ -481,6 +482,44 @@ final class GeologyEditorSession {
 			return material != 0 ? material : left.domain.compareTo(right.domain);
 		});
 		return Collections.unmodifiableList(result);
+	}
+
+	// Before a world loads, the block tags used to build policies may not be available.
+	// Show the native rules that are actually in this profile without creating policies.
+	private void addVanillaPreviews(List<OreSourceGroup> groups) {
+		for (String name : List.of("coal", "copper", "diamond", "emerald", "gold", "iron", "lapis", "redstone")) {
+			addVanillaPreview(groups, name, "minecraft:" + name + "_ore", "minecraft:overworld");
+		}
+		addVanillaPreview(groups, "gold", "minecraft:nether_gold_ore", "minecraft:the_nether");
+		addVanillaPreview(groups, "quartz", "minecraft:nether_quartz_ore", "minecraft:the_nether");
+		addVanillaPreview(groups, "netherite_scrap", "minecraft:ancient_debris", "minecraft:the_nether");
+	}
+
+	private void addVanillaPreview(List<OreSourceGroup> groups, String name, String block, String domain) {
+		JsonElement entry = root.getAsJsonObject("ores").get(block);
+		if (!(entry instanceof JsonObject ore) || !bool(ore, "native_generation", false)
+				|| ore.has("material") || !block.equals(string(ore, "block", block))
+				|| !(ore.get("dimensions") instanceof JsonObject dimensions)
+				|| !(dimensions.get(domain) instanceof JsonObject rule)) return;
+
+		String material = "orespawn:" + name;
+		String key = material + "|" + domain;
+		for (OreSourceGroup group : groups) {
+			if (key.equals(group.key)) return;
+			if (!domain.equals(group.domain)) continue;
+			for (OreSourceCandidate candidate : group.candidates) {
+				if (block.equals(candidate.registryId) || block.equals(candidate.sourceId)) return;
+			}
+		}
+
+		boolean managed = bool(root, "manage_vanilla_ores", false)
+				&& bool(ore, "enabled", true) && bool(rule, "enabled", true);
+		OreSourceCandidate candidate = new OreSourceCandidate(block, "minecraft", "Minecraft",
+				net.minecraft.SharedConstants.getCurrentVersion().name(), block, 0, "orespawn:standard",
+				List.of(), true, managed, false, false, false);
+		String label = name.equals("netherite_scrap") ? "Ancient Debris" : displayName(material);
+		groups.add(new OreSourceGroup(key, material, domain, label, List.of(), false,
+				"keep_separate", "custom", "separate", List.of(candidate), Map.of(block, 1.0D), Map.of(), true));
 	}
 
 	String addOreMaterialGroup() {
@@ -1065,11 +1104,12 @@ final class GeologyEditorSession {
 		final List<OreSourceCandidate> candidates;
 		final Map<String, Double> outputs;
 		final Map<String, String> placements;
+		final boolean preview;
 
 		OreSourceGroup(String key, String material, String domain, String displayName,
 				List<String> blockTagEntries, boolean curated, String mode, String outputMode, String status,
 				List<OreSourceCandidate> candidates, Map<String, Double> outputs,
-				Map<String, String> placements) {
+				Map<String, String> placements, boolean preview) {
 			this.key = key;
 			this.material = material;
 			this.domain = domain;
@@ -1082,6 +1122,7 @@ final class GeologyEditorSession {
 			this.candidates = Collections.unmodifiableList(new ArrayList<>(candidates));
 			this.outputs = outputs;
 			this.placements = placements;
+			this.preview = preview;
 		}
 
 		List<String> channels() {
@@ -1122,7 +1163,7 @@ final class GeologyEditorSession {
 		}
 
 		boolean isRoutineSingleSource() {
-			return !needsAttention() && blockTagEntries.size() == 1
+			return preview || !needsAttention() && blockTagEntries.size() == 1
 					&& outputCandidates().size() == 1;
 		}
 

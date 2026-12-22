@@ -14,7 +14,6 @@ import net.minecraft.server.Bootstrap;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.loading.FMLLoader;
 import net.neoforged.fml.loading.LoadingModList;
-import net.neoforged.neoforge.registries.GameData;
 
 /**
  * Opens vanilla registry construction for headless unit tests without invoking
@@ -45,7 +44,6 @@ public final class MinecraftBootstrapListener implements LauncherSessionListener
 			bootstrapped.setBoolean(null, true);
 			BuiltInRegistries.BLOCK.size();
 			BuiltInRegistries.bootStrap();
-			GameData.vanillaSnapshot();
 		} catch (ReflectiveOperationException e) {
 			throw new IllegalStateException("Could not initialize Minecraft test registries", e);
 		}

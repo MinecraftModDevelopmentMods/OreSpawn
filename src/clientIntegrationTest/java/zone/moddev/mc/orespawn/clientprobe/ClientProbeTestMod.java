@@ -112,6 +112,9 @@ public final class ClientProbeTestMod {
 	}
 
 	private void handleClientTick() {
+		if (Boolean.getBoolean("clientprobe.hidden")) {
+			org.lwjgl.sdl.SDLVideo.SDL_HideWindow(Minecraft.getInstance().getWindow().handle());
+		}
 		Minecraft minecraft = Minecraft.getInstance();
 		if (++stateTicks > 3600) fail(minecraft, "Timed out in client probe state " + state
 				+ " on screen " + (minecraft.gui.screen() == null ? "<none>" : minecraft.gui.screen().getClass().getName()));
@@ -195,6 +198,9 @@ public final class ClientProbeTestMod {
 						break;
 					}
 					if (isScreen(minecraft.gui.screen(), "OreSourceListScreen")) {
+						if (!Boolean.getBoolean("clientprobe.sharedOres")) {
+							VanillaOreListProbe.verify(minecraft.gui.screen(), "before_world");
+						}
 						if (editorFrames < 2) break;
 						EditorTextRenderProbe.exerciseOreSources(minecraft.gui.screen());
 						if (Boolean.getBoolean("clientprobe.sharedOres") && !EditorTextRenderProbe.oreSourceInputVerified()) {
@@ -250,6 +256,9 @@ public final class ClientProbeTestMod {
 					}
 					if (minecraft.level != null && minecraft.player != null && reloadWorldFrames >= 8
 							&& stateTicks >= 100) {
+						if (!Boolean.getBoolean("clientprobe.sharedOres")) {
+							VanillaOreListProbe.verify(null, "after_reload");
+						}
 						nextState(9);
 						stopIntegratedServer(minecraft);
 					}
@@ -272,7 +281,7 @@ public final class ClientProbeTestMod {
 	private Button nextNavigationButton(CreateWorldScreen root) {
 		for (AbstractWidget widget : widgets(root)) {
 			if (!(widget instanceof Button) || widget instanceof CycleButton
-					|| !widget.visible || !widget.active) continue;
+					|| !widget.isVisible() || !widget.active) continue;
 			Button button = (Button) widget;
 			String caption = ChatFormatting.stripFormatting(button.getMessage().getString());
 			if (!attemptedButtons.add(caption)) continue;
@@ -479,7 +488,7 @@ public final class ClientProbeTestMod {
 
 	private static Button findButton(Screen screen, String captionPrefix) {
 		for (AbstractWidget widget : widgets(screen)) {
-			if (widget instanceof Button && widget.visible && widget.active) {
+			if (widget instanceof Button && widget.isVisible() && widget.active) {
 				String caption = ChatFormatting.stripFormatting(widget.getMessage().getString());
 				if (caption != null && caption.startsWith(captionPrefix)) return (Button) widget;
 			}
@@ -538,7 +547,7 @@ public final class ClientProbeTestMod {
 
 	private static void pressExperimentalProceed(ConfirmExperimentalFeaturesScreen screen) {
 		for (AbstractWidget widget : widgets(screen)) {
-			if (!(widget instanceof Button) || !widget.visible || !widget.active) continue;
+			if (!(widget instanceof Button) || !widget.isVisible() || !widget.active) continue;
 			String caption = ChatFormatting.stripFormatting(widget.getMessage().getString());
 			if (caption != null && caption.equalsIgnoreCase("Proceed")) {
 				press((Button) widget);
@@ -558,7 +567,7 @@ public final class ClientProbeTestMod {
 
 	private static void pressAffirmativeConfirmation(Screen screen, String description) {
 		for (AbstractWidget widget : widgets(screen)) {
-			if (!(widget instanceof Button) || !widget.visible || !widget.active) continue;
+			if (!(widget instanceof Button) || !widget.isVisible() || !widget.active) continue;
 			String caption = ChatFormatting.stripFormatting(widget.getMessage().getString());
 			String lower = caption == null ? "" : caption.toLowerCase(java.util.Locale.ROOT);
 			if (!lower.equals("no") && !lower.equals("cancel") && !lower.equals("back")) {
@@ -586,7 +595,7 @@ public final class ClientProbeTestMod {
 	}
 
 	private static void stopIntegratedServer(Minecraft minecraft) {
-		// Minecraft 26.3 waits for its integrated server after closing the client
+		// Minecraft waits for its integrated server after closing the client
 		// connection. Stop it first so the fixture neither double-closes the local
 		// channel nor waits forever for a server that still considers itself running.
 		if (minecraft.getSingleplayerServer() != null) {
@@ -619,7 +628,7 @@ public final class ClientProbeTestMod {
 		values.setProperty("reload_rendered", Boolean.toString(reloadWorldFrames >= 8));
 		values.setProperty("world_directory", WORLD_DIRECTORY);
 		try (FileOutputStream output = new FileOutputStream(new File("client-smoke-pass.properties"))) {
-			values.store(output, "OreSpawn NeoForge 26.3 client integration gate");
+			values.store(output, "OreSpawn NeoForge 26.4 client integration gate");
 		}
 	}
 

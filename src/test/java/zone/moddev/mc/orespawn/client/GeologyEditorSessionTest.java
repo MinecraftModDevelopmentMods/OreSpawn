@@ -287,6 +287,69 @@ class GeologyEditorSessionTest {
 		assertEquals(before, original.rootCopy(), "the main editor still owns persistence");
 	}
 
+	@Test
+	void showAllIncludesNativeRulesWithoutCreatingPoliciesOrChangingVanillaManagement() {
+		for (boolean managed : new boolean[] {false, true}) {
+			GeologyEditorSession session = new GeologyEditorSession(WorldGeologyProfile.recommended(false));
+			session.root().addProperty("manage_vanilla_ores", managed);
+			addNativeOre(session, "minecraft:coal_ore", "minecraft:overworld");
+			addNativeOre(session, "minecraft:gold_ore", "minecraft:overworld");
+			addNativeOre(session, "minecraft:nether_gold_ore", "minecraft:the_nether");
+			addNativeOre(session, "minecraft:ancient_debris", "minecraft:the_nether");
+			addNativeOre(session, "minecraft:iron_ore", "minecraft:overworld").addProperty("enabled", false);
+			JsonObject before = session.root().deepCopy();
+			var rows = session.oreSourceGroups();
+			assertEquals(5, rows.size());
+			assertEquals(5, rows.stream().map(group -> group.key).distinct().count());
+			for (var group : rows) {
+				assertFalse(OreSourceListScreen.showByDefault(group));
+				assertEquals(1, group.outputCandidates().size());
+				var candidate = group.outputCandidates().getFirst();
+				assertEquals(managed && !candidate.registryId.equals("minecraft:iron_ore"), candidate.active);
+				assertEquals("keep_separate", group.mode);
+			}
+			assertEquals(before, session.root());
+			assertEquals(managed, session.profile().manageVanillaOres());
+		}
+	}
+
+	@Test
+	void realGroupsWinAndMissingOrRetargetedVanillaRulesStayMissing() {
+		GeologyEditorSession session = new GeologyEditorSession(WorldGeologyProfile.recommended(false));
+		addNativeOre(session, "minecraft:coal_ore", "minecraft:overworld");
+		addNativeOre(session, "minecraft:diamond_ore", "minecraft:overworld").addProperty("material", "custom:diamond");
+		addNativeOre(session, "minecraft:iron_ore", "minecraft:overworld").addProperty("block", "minecraft:gold_ore");
+		addNativeOre(session, "minecraft:copper_ore", "minecraft:overworld").addProperty("native_generation", false);
+		addNativeOre(session, "minecraft:nether_quartz_ore", "minecraft:overworld");
+		addNativeOre(session, "minecraft:lapis_ore", "minecraft:overworld");
+		session.section("ores").remove("minecraft:lapis_ore");
+		JsonObject before = session.root().deepCopy();
+		assertEquals(1, session.oreSourceGroups().size());
+		assertEquals(before, session.root());
+
+		// Once the tags have supplied a real group, don't list the same output a second time.
+		JsonObject policy = new JsonObject();
+		policy.addProperty("material", "custom:carbon");
+		policy.addProperty("domain", "minecraft:overworld");
+		JsonArray candidates = new JsonArray();
+		candidates.add(oreSourceCandidate("minecraft:coal_ore", "minecraft:coal_ore", false));
+		policy.add("candidates", candidates);
+		session.section("ore_source_policies").add("custom:carbon|minecraft:overworld", policy);
+		before = session.root().deepCopy();
+		assertEquals(1, session.oreSourceGroups().size());
+		assertEquals("custom:carbon", session.oreSourceGroups().getFirst().material);
+		assertEquals(before, session.root());
+	}
+
+	private static JsonObject addNativeOre(GeologyEditorSession session, String block, String dimension) {
+		JsonObject ore = session.ore(block);
+		ore.addProperty("native_generation", true);
+		JsonObject dimensions = new JsonObject();
+		dimensions.add(dimension, new JsonObject());
+		ore.add("dimensions", dimensions);
+		return ore;
+	}
+
 	private static JsonObject oreSourceCandidate(String source, String block, boolean external) {
 		JsonObject candidate = new JsonObject();
 		candidate.addProperty("source_id", source);

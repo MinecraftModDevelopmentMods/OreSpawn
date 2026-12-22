@@ -14,6 +14,7 @@ import zone.moddev.mc.orespawn.api.OreSpawnPatternRegistry;
 import zone.moddev.mc.orespawn.api.StandardPatternSettings;
 
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.core.Registry;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
@@ -21,13 +22,17 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.NewRegistryEvent;
+import net.neoforged.neoforge.registries.RegistryBuilder;
 
 /** Registry and allocation-free implementations of OreSpawn's built-in patterns. */
 public final class OreSpawnPatterns {
+	private static final ResourceKey<Registry<OrePatternType>> REGISTRY_KEY =
+			ResourceKey.createRegistryKey(OreSpawnPatternRegistry.REGISTRY_NAME);
+	private static final Registry<OrePatternType> REGISTRY =
+			new RegistryBuilder<>(REGISTRY_KEY).sync(false).create();
 	private static final DeferredRegister<OrePatternType> TYPES =
-			DeferredRegister.create(OreSpawnPatternRegistry.REGISTRY_NAME, OreSpawn.MODID);
-	private static final Registry<OrePatternType> REGISTRY = TYPES.makeRegistry(
-			builder -> builder.sync(false));
+			DeferredRegister.create(REGISTRY_KEY, OreSpawn.MODID);
 
 	public static final DeferredHolder<OrePatternType, OrePatternType> DEFAULT =
 			register("default", OreSpawnPatterns::compact);
@@ -46,6 +51,7 @@ public final class OreSpawnPatterns {
 	}
 
 	public static void register(IEventBus bus) {
+		bus.addListener((NewRegistryEvent event) -> event.register(REGISTRY));
 		TYPES.register(bus);
 	}
 

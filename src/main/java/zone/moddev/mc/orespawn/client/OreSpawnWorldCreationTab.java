@@ -59,7 +59,7 @@ final class OreSpawnWorldCreationTab extends GridLayoutTab {
 
 	OreSpawnWorldCreationTab(CreateWorldScreen worldScreen, WorldGeologyProfile profile,
 			List<String> availableDimensions) {
-		super(Component.literal("OreSpawn"));
+		super();
 		this.worldScreen = worldScreen;
 		this.session = new GeologyEditorSession(profile, availableDimensions,
 				BiomeDirectoryModel.worldCreationRegistry(worldScreen));
@@ -250,7 +250,7 @@ final class OreSpawnWorldCreationTab extends GridLayoutTab {
 
 	private static void setVisible(List<AbstractWidget> controls, boolean visible) {
 		for (AbstractWidget control : controls) {
-			control.visible = visible;
+			control.setVisible(visible);
 		}
 	}
 

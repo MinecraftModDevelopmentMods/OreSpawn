@@ -12,12 +12,12 @@ import zone.moddev.mc.orespawn.integration.WorldgenIntegrationManager;
 import zone.moddev.mc.orespawn.worldgen.OreRetrogenManager;
 import zone.moddev.mc.orespawn.worldgen.WorldGeologyProfile;
 import zone.moddev.mc.orespawn.worldgen.WorldGeologyProfileManager;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
+import net.minecraft.commands.arguments.IntegerArgument;
 
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.permissions.Permissions;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.world.level.ChunkPos;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.fml.loading.FMLPaths;
@@ -32,16 +32,16 @@ public final class OreSpawnCommands {
 		event.getDispatcher().register(Commands.literal("orespawn")
 				.then(Commands.literal("status").executes(context -> status(context.getSource())))
 				.then(Commands.literal("reload").requires(
-						source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
+						Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
 						.executes(context -> reload(context.getSource())))
 				.then(Commands.literal("retrogen").requires(
-						source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
+						Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
 						.executes(context -> retrogen(context.getSource(), 0))
-						.then(Commands.argument("radius", IntegerArgumentType.integer(0, 32))
+						.then(Commands.argument("radius", IntegerArgument.integer(0, 32))
 								.executes(context -> retrogen(context.getSource(),
-										IntegerArgumentType.getInteger(context, "radius")))))
+										IntegerArgument.getInteger(context, "radius")))))
 				.then(Commands.literal("dump-biomes").requires(
-						source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
+						Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
 						.executes(context -> dumpBiomes(context.getSource()))));
 	}
 

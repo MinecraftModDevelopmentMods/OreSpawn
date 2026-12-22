@@ -51,7 +51,7 @@ final class EditorTextRenderProbe {
 		Class<?> listType = Class.forName("zone.moddev.mc.orespawn.client.CompactScrollList");
 		int checkedRows = 0;
 		for (var child : screen.children()) {
-			if (!listType.isInstance(child) || !((AbstractWidget) child).visible) continue;
+			if (!listType.isInstance(child) || !((AbstractWidget) child).isVisible()) continue;
 			AbstractWidget widget = (AbstractWidget) child;
 			int first = (int) invoke(listType, child, "firstIndex");
 			int end = Math.min((int) invoke(listType, child, "size"),

@@ -1,3 +1,10 @@
+Version 4.1.1.2604002
+
+* Updated OreSpawn for Minecraft 26.4 and NeoForge 26.4.0.34-beta.
+* Fixed a crash when replacing a biome with one from another dimension.
+* Show All now lists vanilla ores before you load a world, even with
+  Manage Vanilla Ores switched off.
+
 Version 4.1.1.2603002
 
 * Keep weighted ore mixtures working below Y=0 when no deep override is set.

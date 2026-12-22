@@ -53,7 +53,7 @@ tasks.configureEach {
             ext.oreSpawnCrashSnapshot = runtimeCrashSnapshot(workingDir)
         }
         doLast {
-            assertRuntimeLogsClean(workingDir, "NeoForge 26.3 ${name}",
+            assertRuntimeLogsClean(workingDir, "NeoForge 26.4 ${name}",
                     ext.oreSpawnCrashSnapshot as Set)
         }
     }
@@ -138,6 +138,6 @@ tasks.register('clientIntegrationProcess') {
             if (result.getProperty(key) != 'true') throw new GradleException("Client UI probe missed ${key}")
         }
         shared.assertRuntimeLogsClean(clientIntegrationRunDirectory,
-                'NeoForge 26.3 isolated client', [] as Set)
+                'NeoForge 26.4 isolated client', [] as Set)
     }
 }

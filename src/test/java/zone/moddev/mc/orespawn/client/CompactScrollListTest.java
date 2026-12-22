@@ -46,8 +46,8 @@ class CompactScrollListTest {
 		for (int button : new int[] {InputConstants.MOUSE_BUTTON_RIGHT, InputConstants.MOUSE_BUTTON_MIDDLE}) {
 			MouseButtonEvent event = new MouseButtonEvent(20, 21, new MouseButtonInfo(button, 0));
 			assertFalse(list.mouseClicked(event, false));
-			// The container consumes an in-bounds click even when its child rejects the button.
-			assertTrue(container.mouseClicked(event, false));
+			// The native container now returns the child's rejection unchanged.
+			assertFalse(container.mouseClicked(event, false));
 			assertFalse(container.isDragging());
 			assertEquals(-1, list.selected);
 			assertEquals(-1, list.action);
@@ -58,7 +58,7 @@ class CompactScrollListTest {
 		list.active = false;
 		assertFalse(container.mouseClicked(leftClick(20, 21), false));
 		list.active = true;
-		list.visible = false;
+		list.setVisible(false);
 		assertFalse(container.mouseClicked(leftClick(20, 21), false));
 		assertEquals(-1, list.selected);
 	}
@@ -125,6 +125,10 @@ class CompactScrollListTest {
 		int action = -1;
 
 		ProbeList() { super(null, 10, 20, 100, 64); }
+		// Headless tests supply mouse input; the client probe checks the real input-mode gate.
+		@Override public boolean isMouseOver(double x, double y) {
+			return isActive() && areCoordinatesInRectangle(x, y);
+		}
 		@Override protected int size() { return 30; }
 		@Override protected String rowText(int index) { return Integer.toString(index); }
 		@Override protected boolean rowEnabled(int index) { return index % 2 == 0; }

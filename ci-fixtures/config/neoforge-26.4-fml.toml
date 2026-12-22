@@ -1,4 +1,4 @@
-# Stock FML 12.0.0 settings for disposable test runs, not for manual profiles.
+# Stock FML 13.0.0 settings for disposable test runs, not for manual profiles.
 disableConfigWatcher = false
 earlyWindowControl = true
 maxThreads = -1
